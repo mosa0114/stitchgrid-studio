@@ -473,38 +473,17 @@ export const PixelStudio: React.FC = () => {
 
     drawSoftLayer('belowGrid');
 
-    // 2. Crisp Grid Lines (matching Photo 1 black grid — hidden cleanly in Clean/Beads/CrossStitch modes!)
+    // 2. Crisp 100% Uniform Grid Lines (exact same color & thickness on every square — zero visual clutter!)
     if (settings.showGrid && previewStyle === 'grid') {
+      const lw = Math.max(1, Math.round(settings.gridThickness));
+      const gridW = width * cellW;
+      const gridH = height * cellH;
+      ctx.fillStyle = settings.gridColor;
       for (let x = 0; x <= width; x++) {
-        const isBorder = x === 0 || x === width;
-        const isMajor = !isBorder && settings.majorEvery > 0 && x % settings.majorEvery === 0;
-        ctx.strokeStyle = settings.gridColor;
-        ctx.lineWidth = isBorder
-          ? settings.gridThickness * 1.6
-          : isMajor
-            ? settings.gridThickness * 1.5
-            : settings.gridThickness;
-        ctx.beginPath();
-        const px = margin + x * cellW + 0.5;
-        ctx.moveTo(px, margin);
-        ctx.lineTo(px, margin + height * cellH);
-        ctx.stroke();
+        ctx.fillRect(margin + x * cellW, margin, lw, gridH + lw);
       }
-
       for (let y = 0; y <= height; y++) {
-        const isBorder = y === 0 || y === height;
-        const isMajor = !isBorder && settings.majorEvery > 0 && y % settings.majorEvery === 0;
-        ctx.strokeStyle = settings.gridColor;
-        ctx.lineWidth = isBorder
-          ? settings.gridThickness * 1.6
-          : isMajor
-            ? settings.gridThickness * 1.5
-            : settings.gridThickness;
-        ctx.beginPath();
-        const py = margin + y * cellH + 0.5;
-        ctx.moveTo(margin, py);
-        ctx.lineTo(margin + width * cellW, py);
-        ctx.stroke();
+        ctx.fillRect(margin, margin + y * cellH, gridW + lw, lw);
       }
     }
 
@@ -537,29 +516,34 @@ export const PixelStudio: React.FC = () => {
     // 3. Soft Brush Overlay ABOVE Grid (Cheek blush effect in Photo 1!)
     drawSoftLayer('aboveGrid');
 
-    // 4. Row & Column Numbers
+    // 4. Complete Unbroken Row & Column Numbers (1, 2, 3, ..., N on ALL 4 sides — zero skipping!)
     if (settings.showNumbers) {
-      ctx.fillStyle = '#475569';
-      ctx.font = '600 10px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#1E293B';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      const step = zoom < 14 ? 5 : zoom < 18 ? 2 : 1;
+      const colFont = Math.max(7, Math.min(11, Math.floor(cellW * 0.58)));
+      const maxColTextW = Math.max(6, cellW - 1.5);
+      ctx.font = `600 ${colFont}px "IBM Plex Mono", monospace`;
+      const topY = Math.max(9, margin / 2);
+      const botY = margin + height * cellH + Math.max(11, margin / 2);
       for (let x = 0; x < width; x++) {
         const num = settings.leftHanded ? x + 1 : width - x;
-        if (num === 1 || num % step === 0 || x === width - 1) {
-          const cx = margin + x * cellW + cellW / 2;
-          ctx.fillText(String(num), cx, margin - 13);
-          ctx.fillText(String(num), cx, margin + height * cellH + 14);
-        }
+        const cx = margin + x * cellW + cellW / 2;
+        ctx.fillText(String(num), cx, topY, maxColTextW);
+        ctx.fillText(String(num), cx, botY, maxColTextW);
       }
+
+      const rowFont = Math.max(7, Math.min(11, Math.floor(cellH * 0.58)));
+      const maxRowTextW = Math.max(10, margin - 4);
+      ctx.font = `600 ${rowFont}px "IBM Plex Mono", monospace`;
+      const leftX = Math.max(10, margin / 2);
+      const rightX = margin + width * cellW + Math.max(12, margin / 2);
       for (let y = 0; y < height; y++) {
         const num = settings.bottomUpNumbers ? height - y : y + 1;
-        if (num === 1 || num % step === 0 || y === 0) {
-          const cy = margin + y * cellH + cellH / 2;
-          ctx.fillText(String(num), margin - 15, cy);
-          ctx.fillText(String(num), margin + width * cellW + 15, cy);
-        }
+        const cy = margin + y * cellH + cellH / 2;
+        ctx.fillText(String(num), leftX, cy, maxRowTextW);
+        ctx.fillText(String(num), rightX, cy, maxRowTextW);
       }
     }
 
@@ -1236,15 +1220,16 @@ export const PixelStudio: React.FC = () => {
               />
             </label>
             <div className="flex items-center justify-between text-[11px] text-[#52637A]">
-              <span>{isAr ? 'تشديد الخط كل:' : 'Major Line Every:'}</span>
+              <span>{isAr ? 'سمك خطوط الشبكة (موحّد):' : 'Uniform Line Width:'}</span>
               <select
-                value={settings.majorEvery}
-                onChange={(e) => updateGridSettings({ majorEvery: Number(e.target.value) })}
+                value={Math.max(1, Math.round(settings.gridThickness))}
+                onChange={(e) =>
+                  updateGridSettings({ gridThickness: Number(e.target.value), majorEvery: 0 })
+                }
                 className="px-1.5 py-0.5 border border-[#CBD5E1] rounded bg-white text-[11px] font-mono-num"
               >
-                <option value={0}>{isAr ? 'بدون' : 'Off'}</option>
-                <option value={5}>5</option>
-                <option value={10}>10</option>
+                <option value={1}>1px</option>
+                <option value={2}>2px</option>
               </select>
             </div>
             <label className="flex items-center gap-2 cursor-pointer">
@@ -1554,17 +1539,21 @@ export const PixelStudio: React.FC = () => {
           </div>
         )}
 
-        {/* Scrollable Canvas Viewport with 2-Finger Pinch-to-Zoom & Safe Panning */}
+        {/* Scrollable Canvas Viewport: Safe m-auto centering + dir="ltr" so ALL 4 edges (Top/Right/Bottom/Left) are 100% reachable when zoomed!
+            Wheel & 2-finger pinch zoom ONLY work when the dedicated Pan/Zoom tool is explicitly active! */}
         <div
           ref={containerRef}
+          dir="ltr"
+          data-testid="pixel-scroll-viewport"
           onWheel={(e) => {
-            if (e.ctrlKey || e.metaKey || activeTool === 'pan') {
+            if (activeTool === 'pan') {
               e.preventDefault();
               setZoom((z) => Math.max(6, Math.min(56, z + (e.deltaY < 0 ? 3 : -3))));
             }
           }}
           onTouchStart={(e) => {
-            if (e.touches.length === 2) {
+            if (activeTool === 'pan' && e.touches.length === 2) {
+              e.preventDefault();
               const dx = e.touches[0].clientX - e.touches[1].clientX;
               const dy = e.touches[0].clientY - e.touches[1].clientY;
               pinchDistRef.current = Math.hypot(dx, dy);
@@ -1572,38 +1561,45 @@ export const PixelStudio: React.FC = () => {
             }
           }}
           onTouchMove={(e) => {
-            if (e.touches.length === 2 && pinchDistRef.current) {
+            if (activeTool === 'pan' && e.touches.length === 2 && pinchDistRef.current) {
+              e.preventDefault();
               const dx = e.touches[0].clientX - e.touches[1].clientX;
               const dy = e.touches[0].clientY - e.touches[1].clientY;
               const ratio = Math.hypot(dx, dy) / pinchDistRef.current;
-              setZoom(Math.max(8, Math.min(48, Math.round(pinchStartZoomRef.current * ratio))));
+              setZoom(Math.max(8, Math.min(56, Math.round(pinchStartZoomRef.current * ratio))));
             }
           }}
           onTouchEnd={() => {
             pinchDistRef.current = null;
           }}
-          className="flex-1 overflow-auto flex items-center justify-center p-2.5 sm:p-6"
+          className={`flex-1 overflow-auto flex overscroll-contain ${
+            activeTool === 'pan' || selectionBox || pasteMode
+              ? 'pt-14 pb-4 px-3 sm:px-6'
+              : 'p-3 sm:p-6'
+          }`}
         >
-          <canvas
-            ref={canvasRef}
-            data-testid="pixel-canvas"
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onDoubleClick={() => {
-              if (activeTool === 'pan') {
-                setZoom((z) => (z > 24 ? 14 : 32));
-              }
-            }}
-            onPointerLeave={() => setHoverCell(null)}
-            className={`shadow-md border border-[#CBD5E1] touch-none bg-white ${
-              activeTool === 'pan'
-                ? isPanning
-                  ? 'cursor-grabbing'
-                  : 'cursor-grab'
-                : 'cursor-crosshair'
-            }`}
-          />
+          <div className="m-auto shrink-0">
+            <canvas
+              ref={canvasRef}
+              data-testid="pixel-canvas"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onDoubleClick={() => {
+                if (activeTool === 'pan') {
+                  setZoom((z) => (z > 24 ? 14 : 32));
+                }
+              }}
+              onPointerLeave={() => setHoverCell(null)}
+              className={`block shadow-md border border-[#CBD5E1] touch-none bg-white ${
+                activeTool === 'pan'
+                  ? isPanning
+                    ? 'cursor-grabbing'
+                    : 'cursor-grab'
+                  : 'cursor-crosshair'
+              }`}
+            />
+          </div>
         </div>
 
         {/* Live 1:1 Mini-Preview Floating Card (Actual Look without Grid Lines!) */}

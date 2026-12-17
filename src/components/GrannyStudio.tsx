@@ -668,19 +668,20 @@ export const GrannyStudio: React.FC<GrannyStudioProps> = ({ svgRef }) => {
         </div>
         )}
 
-        {/* Interactive Blanket SVG Canvas with Smooth Zoom */}
-        <div className="flex-1 overflow-auto flex items-center justify-center p-4 sm:p-6">
-          <div
-            className="bg-white/80 p-3 sm:p-4 rounded-xl border border-[#CBD5E1] shadow-sm transition-transform origin-center"
-            style={{ transform: `scale(${blanketZoom})` }}
-          >
+        {/* Interactive Blanket SVG Canvas with Safe Full-Edge Scrollable Zoom */}
+        <div
+          dir="ltr"
+          data-testid="granny-scroll-viewport"
+          className="flex-1 overflow-auto flex p-4 sm:p-6 overscroll-contain"
+        >
+          <div className={`m-auto shrink-0 bg-white/80 p-3 sm:p-4 rounded-xl border border-[#CBD5E1] shadow-sm ${blanketZoom <= 1 ? 'max-w-full' : ''}`}>
             <svg
               ref={svgRef}
-              width={svgW}
-              height={svgH}
+              width={Math.round(svgW * blanketZoom)}
+              height={Math.round(svgH * blanketZoom)}
               viewBox={`0 0 ${svgW} ${svgH}`}
               xmlns="http://www.w3.org/2000/svg"
-              className="max-w-full h-auto"
+              className={blanketZoom <= 1 ? 'block max-w-full h-auto' : 'block max-w-none'}
             >
               {/* Outer Blanket Border Frames */}
               {[...outerBorders].reverse().map((bHex, revIdx) => {

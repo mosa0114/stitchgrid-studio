@@ -536,7 +536,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         showGrid: true,
         gridColor: '#111111',
         gridThickness: 1,
-        majorEvery: 5,
+        majorEvery: 0,
         showNumbers: true,
         bottomUpNumbers: true,
         leftHanded: false,

@@ -550,18 +550,19 @@ export const CrochetChartStudio: React.FC<CrochetChartStudioProps> = ({ svgRef }
 
       {/* Main SVG Crochet Chart Canvas */}
       <div className="flex-1 flex flex-col min-w-0 drafting-surface overflow-hidden">
-        <div className="flex-1 overflow-auto flex items-center justify-center p-6">
-          <svg
-            ref={svgRef}
-            width={800}
-            height={640}
-            viewBox="0 0 800 640"
-            xmlns="http://www.w3.org/2000/svg"
-            onPointerDown={handleCanvasClick}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            className="bg-white rounded-xl border border-[#CBD5E1] shadow-sm max-w-full h-auto cursor-crosshair select-none touch-none"
-          >
+        <div dir="ltr" className="flex-1 overflow-auto flex p-4 sm:p-6 overscroll-contain">
+          <div className="m-auto shrink-0">
+            <svg
+              ref={svgRef}
+              width={800}
+              height={640}
+              viewBox="0 0 800 640"
+              xmlns="http://www.w3.org/2000/svg"
+              onPointerDown={handleCanvasClick}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              className="block bg-white rounded-xl border border-[#CBD5E1] shadow-sm max-w-[92vw] md:max-w-none h-auto cursor-crosshair select-none touch-none"
+            >
             <rect x={0} y={0} width={800} height={640} fill="#FFFFFF" />
 
             {/* Radial Guide Rings */}
@@ -698,6 +699,7 @@ export const CrochetChartStudio: React.FC<CrochetChartStudioProps> = ({ svgRef }
               </g>
             )}
           </svg>
+          </div>
         </div>
 
         {!zenMode && (

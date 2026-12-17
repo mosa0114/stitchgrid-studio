@@ -297,46 +297,41 @@ export function exportPixelGridToCanvas(
   drawSoftStrokes('belowGrid');
 
   if (showGrid) {
+    const lw = Math.max(1, Math.round(settings.gridThickness));
+    const gridW = width * cellW;
+    const gridH = height * cellH;
+    ctx.fillStyle = settings.gridColor;
     for (let x = 0; x <= width; x++) {
-      const isMajor = settings.majorEvery > 0 && x % settings.majorEvery === 0;
-      ctx.strokeStyle = settings.gridColor;
-      ctx.lineWidth = isMajor ? settings.gridThickness * 1.9 : settings.gridThickness;
-      ctx.beginPath();
-      ctx.moveTo(margin + x * cellW + 0.5, margin);
-      ctx.lineTo(margin + x * cellW + 0.5, margin + height * cellH);
-      ctx.stroke();
+      ctx.fillRect(margin + x * cellW, margin, lw, gridH + lw);
     }
     for (let y = 0; y <= height; y++) {
-      const isMajor = settings.majorEvery > 0 && y % settings.majorEvery === 0;
-      ctx.strokeStyle = settings.gridColor;
-      ctx.lineWidth = isMajor ? settings.gridThickness * 1.9 : settings.gridThickness;
-      ctx.beginPath();
-      ctx.moveTo(margin, margin + y * cellH + 0.5);
-      ctx.lineTo(margin + width * cellW, margin + y * cellH + 0.5);
-      ctx.stroke();
+      ctx.fillRect(margin, margin + y * cellH, gridW + lw, lw);
     }
   }
 
   drawSoftStrokes('aboveGrid');
 
   if (showNumbers) {
-    ctx.fillStyle = '#334155';
-    ctx.font = '600 11px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#1E293B';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
+    const colFont = Math.max(8, Math.min(12, Math.floor(cellW * 0.45)));
+    ctx.font = `600 ${colFont}px "IBM Plex Mono", monospace`;
     for (let x = 0; x < width; x++) {
       const colNum = settings.leftHanded ? x + 1 : width - x;
-      if (width <= 35 || (x + 1) % 5 === 0 || x === 0) {
-        ctx.fillText(String(colNum), margin + x * cellW + cellW / 2, margin - 14);
-        ctx.fillText(String(colNum), margin + x * cellW + cellW / 2, margin + height * cellH + 14);
-      }
+      const cx = margin + x * cellW + cellW / 2;
+      ctx.fillText(String(colNum), cx, margin - 14, Math.max(6, cellW - 2));
+      ctx.fillText(String(colNum), cx, margin + height * cellH + 15, Math.max(6, cellW - 2));
     }
 
+    const rowFont = Math.max(8, Math.min(12, Math.floor(cellH * 0.45)));
+    ctx.font = `600 ${rowFont}px "IBM Plex Mono", monospace`;
     for (let y = 0; y < height; y++) {
       const rowNum = settings.bottomUpNumbers ? height - y : y + 1;
-      ctx.fillText(String(rowNum), margin - 16, margin + y * cellH + cellH / 2);
-      ctx.fillText(String(rowNum), margin + width * cellW + 16, margin + y * cellH + cellH / 2);
+      const cy = margin + y * cellH + cellH / 2;
+      ctx.fillText(String(rowNum), margin - 16, cy, margin - 6);
+      ctx.fillText(String(rowNum), margin + width * cellW + 17, cy, margin - 6);
     }
   }
 

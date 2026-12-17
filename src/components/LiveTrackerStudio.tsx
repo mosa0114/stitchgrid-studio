@@ -569,7 +569,8 @@ export const LiveTrackerStudio: React.FC = () => {
         </div>
 
         {/* Visual Spotlight Preview */}
-        <div className="flex-1 overflow-auto flex flex-col items-center justify-center p-5 gap-4">
+        <div dir="ltr" className="flex-1 overflow-auto flex p-4 sm:p-5 overscroll-contain">
+          <div className="m-auto shrink-0 flex flex-col items-center gap-4 max-w-full" dir={isAr ? 'rtl' : 'ltr'}>
           {trackerSource === 'granny' && activeVariant ? (
             <div className="bg-white p-6 rounded-xl border border-[#CBD5E1] shadow-sm flex flex-col items-center gap-3">
               <svg width={280} height={280} viewBox="0 0 280 280">
@@ -622,6 +623,7 @@ export const LiveTrackerStudio: React.FC = () => {
               </div>
             </div>
           )}
+          </div>
         </div>
       </div>
     </div>

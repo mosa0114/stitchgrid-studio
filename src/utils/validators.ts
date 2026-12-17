@@ -84,8 +84,8 @@ export function sanitizePixelGrid(raw: unknown): PixelGridState | null {
     settings: {
       showGrid: rs.showGrid !== false,
       gridColor: sanitizeHex(rs.gridColor, '#111111'),
-      gridThickness: Math.max(0.5, Math.min(4, Number(rs.gridThickness) || 1)),
-      majorEvery: clampInt(rs.majorEvery, 0, 20, 5),
+      gridThickness: Math.max(1, Math.min(3, Math.round(Number(rs.gridThickness) || 1))),
+      majorEvery: clampInt(rs.majorEvery, 0, 20, 0),
       showNumbers: rs.showNumbers !== false,
       bottomUpNumbers: rs.bottomUpNumbers !== false,
       leftHanded: Boolean(rs.leftHanded),

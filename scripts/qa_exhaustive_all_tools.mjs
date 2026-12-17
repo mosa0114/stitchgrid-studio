@@ -136,11 +136,59 @@ try {
   const afterDraw = await getCanvasHash();
   afterDraw !== beforeDraw ? pass('Pencil + Mirror X Drawing') : fail('Pencil + Mirror X Drawing', 'Canvas unchanged');
 
-  // 1.3 Pan / Hand Safe Navigation Tool (MUST NOT MODIFY CANVAS)
+  // 1.3 Pan / Hand Safe Navigation Tool (MUST NOT MODIFY CANVAS) + Zoomed Top/Right Reachability + No-Zoom-Without-Tool Check!
+  // First verify Wheel does NOT zoom while Pencil tool is active!
+  await page.click('[data-testid="tool-pencil"]');
+  const zoomBeforeWheel = await page.locator('text=/\\d+%/').last().innerText();
+  const vpBox = await page.locator('[data-testid="pixel-scroll-viewport"]').boundingBox();
+  if (vpBox) {
+    await page.mouse.move(vpBox.x + vpBox.width / 2, vpBox.y + vpBox.height / 2);
+    await page.mouse.wheel(0, -200);
+    await page.waitForTimeout(100);
+  }
+  const zoomAfterWheelNoTool = await page.locator('text=/\\d+%/').last().innerText();
+  zoomAfterWheelNoTool === zoomBeforeWheel
+    ? pass('No Accidental Zoom Without Pan/Zoom Tool')
+    : fail('Accidental Zoom Without Tool', `Zoom changed from ${zoomBeforeWheel} to ${zoomAfterWheelNoTool} while Pencil active!`);
+
+  // Verify viewport meta locks browser pinch zoom
+  const vpMeta = await page.locator('meta[name="viewport"]').getAttribute('content');
+  (vpMeta && vpMeta.includes('user-scalable=no') && vpMeta.includes('maximum-scale=1.0'))
+    ? pass('Viewport Meta Blocks Accidental App-Level Browser Zoom')
+    : fail('Viewport Meta Zoom Lock', `Got: ${vpMeta}`);
+
   await page.click('[data-testid="tool-pan"]');
   await page.waitForSelector('[data-testid="pan-mode-banner"]');
-  await page.click('[data-testid="pan-zoom-in"]');
-  await page.click('[data-testid="pan-zoom-out"]');
+  // Zoom way in and verify Top edge (scrollTop=0) and Right edge (maxScrollLeft) are 100% reachable (NOT clipped!)
+  for (let z = 0; z < 6; z++) await page.click('[data-testid="pan-zoom-in"]');
+  await page.waitForTimeout(150);
+  const edgeReach = await page.evaluate(() => {
+    const vp = document.querySelector('[data-testid="pixel-scroll-viewport"]');
+    const cv = document.querySelector('[data-testid="pixel-canvas"]');
+    if (!vp || !cv) return null;
+    vp.scrollTop = 0;
+    vp.scrollLeft = vp.scrollWidth - vp.clientWidth;
+    const vr = vp.getBoundingClientRect();
+    const cr = cv.getBoundingClientRect();
+    const topReachable = cr.top >= vr.top - 2;
+    const rightReachable = cr.right <= vr.right + 2;
+    vp.scrollTop = vp.scrollHeight - vp.clientHeight;
+    vp.scrollLeft = 0;
+    const cr2 = cv.getBoundingClientRect();
+    const bottomReachable = cr2.bottom <= vr.bottom + 2;
+    const leftReachable = cr2.left >= vr.left - 2;
+    return {
+      topReachable, rightReachable, bottomReachable, leftReachable,
+      scrollW: vp.scrollWidth, clientW: vp.clientWidth, scrollH: vp.scrollHeight, clientH: vp.clientHeight,
+    };
+  });
+  (edgeReach && edgeReach.topReachable && edgeReach.rightReachable && edgeReach.bottomReachable && edgeReach.leftReachable)
+    ? pass('Zoomed Canvas Reaches ALL 4 Edges (Top/Right/Bottom/Left)', JSON.stringify(edgeReach))
+    : fail('Zoomed Canvas Edge Clipping', JSON.stringify(edgeReach));
+
+  // Zoom back out and verify 0 edits during pan drag
+  for (let z = 0; z < 6; z++) await page.click('[data-testid="pan-zoom-out"]');
+  await page.waitForTimeout(100);
   const beforePan = await getCanvasHash();
   const cMid = cellPt(0.5, 0.5);
   await page.mouse.move(cMid.x, cMid.y);
@@ -293,9 +341,21 @@ try {
   (beforeSoft && afterSoft && Math.abs(afterSoft.x - (25 - beforeSoft.y)) < 0.01)
     ? pass('Soft Brush Strokes Rotate Accurately With Grid 90°')
     : fail('Soft Brush Rotation', `before=${JSON.stringify(beforeSoft)} after=${JSON.stringify(afterSoft)}`);
-  // Restore Kuromi upright for export test
+  // Restore Kuromi upright, verify uniform grid & full 1..N numbering + zoomed Top-Right screenshot!
   await page.click('button:has-text("كورومي")');
   await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(OUT_DIR, 'qa_07_kuromi_uniform_grid_full_numbers.png') });
+  await page.click('[data-testid="tool-pan"]');
+  for (let z = 0; z < 6; z++) await page.click('[data-testid="pan-zoom-in"]');
+  await page.waitForTimeout(150);
+  await page.evaluate(() => {
+    const vp = document.querySelector('[data-testid="pixel-scroll-viewport"]');
+    if (vp) { vp.scrollTop = 0; vp.scrollLeft = vp.scrollWidth - vp.clientWidth; }
+  });
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: path.join(OUT_DIR, 'qa_08_zoomed_top_right_corner.png') });
+  await page.click('button:has-text("ملاءمة")');
+  await page.waitForTimeout(100);
 
   // =========================================================================
   // PART 3: EXPORTS (PNG, SOCIAL CARD PNG, PDF, SVG)

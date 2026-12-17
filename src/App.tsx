@@ -97,6 +97,32 @@ export const App: React.FC = () => {
     };
   }, [flushSyncRecovery]);
 
+  // Block accidental browser/app-level zoom (Ctrl+Wheel, Safari pinch gestures, Ctrl +/-)
+  // Zooming is controlled strictly inside the app via the dedicated Pan/Zoom tool & zoom buttons!
+  useEffect(() => {
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) e.preventDefault();
+    };
+    const onGesture = (e: Event) => e.preventDefault();
+    const onKeyZoom = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '-' || e.key === '=' || e.key === '0')) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('gesturestart', onGesture, { passive: false });
+    window.addEventListener('gesturechange', onGesture, { passive: false });
+    window.addEventListener('gestureend', onGesture, { passive: false });
+    window.addEventListener('keydown', onKeyZoom);
+    return () => {
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('gesturestart', onGesture);
+      window.removeEventListener('gesturechange', onGesture);
+      window.removeEventListener('gestureend', onGesture);
+      window.removeEventListener('keydown', onKeyZoom);
+    };
+  }, []);
+
   // Global Undo/Redo & Tab (Hide/Show UI Zen Mode) keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
