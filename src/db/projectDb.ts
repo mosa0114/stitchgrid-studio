@@ -20,6 +20,7 @@ export interface SavedStudioProject {
   title: string;
   createdAt: number;
   updatedAt: number;
+  deletedAt?: number | null; // Soft-delete timestamp (Recycle Bin safety!)
   thumbnailDataUrl?: string;
   userPalette: UniversalColor[];
   pixelGrid: PixelGridState;
@@ -48,6 +49,8 @@ export interface AppMetaRecord {
   value: string;
 }
 
+const CRASH_RECOVERY_LS_KEY = 'stitchgrid_private_crash_recovery_v2';
+
 class StitchGridDatabase extends Dexie {
   projects!: Table<SavedStudioProject, number>;
   yarnStash!: Table<StashYarnRecord, number>;
@@ -63,14 +66,83 @@ class StitchGridDatabase extends Dexie {
       yarnStash: '++id, &hex, brand, code, addedAt',
       meta: '&key',
     });
+    this.version(3).stores({
+      projects: '++id, &projectKey, title, createdAt, updatedAt, deletedAt',
+      yarnStash: '++id, &hex, brand, code, addedAt',
+      meta: '&key',
+    });
   }
 }
 
 export const studioDb = new StitchGridDatabase();
 
 /**
- * Generates a lightweight base64 PNG thumbnail of a pixel grid for the Projects Database Gallery
+ * Request persistent storage from the browser OS so the user's private IndexedDB
+ * is protected from automatic cache eviction on phones & desktops.
  */
+export async function requestPersistentPrivateStorage(): Promise<{
+  persisted: boolean;
+  usageMB: number;
+  quotaMB: number;
+}> {
+  let persisted = false;
+  let usageMB = 0;
+  let quotaMB = 0;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage) {
+      if (navigator.storage.persisted) {
+        persisted = await navigator.storage.persisted();
+      }
+      if (!persisted && navigator.storage.persist) {
+        persisted = await navigator.storage.persist();
+      }
+      if (navigator.storage.estimate) {
+        const est = await navigator.storage.estimate();
+        usageMB = Number(((est.usage || 0) / (1024 * 1024)).toFixed(2));
+        quotaMB = Math.round((est.quota || 0) / (1024 * 1024));
+      }
+    }
+  } catch {
+    // ignore in non-browser environments
+  }
+  return { persisted, usageMB, quotaMB };
+}
+
+/**
+ * Synchronous crash-recovery mirror in localStorage: runs on pagehide/visibilitychange/beforeunload
+ * so ZERO strokes are ever lost even if the user swipes the mobile app closed immediately!
+ */
+export function writeSyncCrashRecoverySnapshot(
+  project: Omit<SavedStudioProject, 'id' | 'createdAt'>
+): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const payload = JSON.stringify({
+      ...project,
+      updatedAt: project.updatedAt || Date.now(),
+    });
+    // Guard against huge base64 reference tracing images exceeding 4MB localStorage quota
+    if (payload.length < 3.5 * 1024 * 1024) {
+      localStorage.setItem(CRASH_RECOVERY_LS_KEY, payload);
+    }
+  } catch {
+    // quota full or private browsing — IndexedDB still handles full storage
+  }
+}
+
+export function readSyncCrashRecoverySnapshot(): SavedStudioProject | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(CRASH_RECOVERY_LS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedStudioProject;
+    if (!parsed?.projectKey || !parsed?.pixelGrid) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export function buildGridThumbnail(grid: PixelGridState): string | undefined {
   if (typeof document === 'undefined') return undefined;
   try {
@@ -110,17 +182,21 @@ export function buildGridThumbnail(grid: PixelGridState): string | undefined {
 export async function saveProjectToDb(
   project: Omit<SavedStudioProject, 'id' | 'createdAt'> & { createdAt?: number }
 ): Promise<void> {
+  const now = project.updatedAt || Date.now();
+  // Always keep synchronous crash-recovery mirror fresh first
+  writeSyncCrashRecoverySnapshot({ ...project, updatedAt: now });
+
   try {
     const existing = await studioDb.projects
       .where('projectKey')
       .equals(project.projectKey)
       .first();
-    const now = Date.now();
     const thumbnailDataUrl = project.thumbnailDataUrl || buildGridThumbnail(project.pixelGrid);
 
     if (existing?.id !== undefined) {
       await studioDb.projects.update(existing.id, {
         ...project,
+        deletedAt: null,
         thumbnailDataUrl,
         createdAt: existing.createdAt || now,
         updatedAt: now,
@@ -128,6 +204,7 @@ export async function saveProjectToDb(
     } else {
       await studioDb.projects.add({
         ...project,
+        deletedAt: null,
         thumbnailDataUrl,
         createdAt: project.createdAt || now,
         updatedAt: now,
@@ -139,9 +216,20 @@ export async function saveProjectToDb(
   }
 }
 
-export async function listProjectsFromDb(): Promise<SavedStudioProject[]> {
+export async function listProjectsFromDb(includeTrashed = false): Promise<SavedStudioProject[]> {
   try {
-    return await studioDb.projects.orderBy('updatedAt').reverse().toArray();
+    const all = await studioDb.projects.orderBy('updatedAt').reverse().toArray();
+    if (includeTrashed) return all;
+    return all.filter((p) => !p.deletedAt);
+  } catch {
+    return [];
+  }
+}
+
+export async function listTrashedProjectsFromDb(): Promise<SavedStudioProject[]> {
+  try {
+    const all = await studioDb.projects.orderBy('updatedAt').reverse().toArray();
+    return all.filter((p) => Boolean(p.deletedAt));
   } catch {
     return [];
   }
@@ -159,7 +247,32 @@ export async function loadProjectFromDb(
   }
 }
 
-export async function deleteProjectFromDb(projectKey: string): Promise<void> {
+/**
+ * Safe Soft-Delete: moves project into Recycle Bin so accidental taps NEVER destroy user work!
+ */
+export async function softDeleteProjectInDb(projectKey: string): Promise<void> {
+  try {
+    const existing = await studioDb.projects.where('projectKey').equals(projectKey).first();
+    if (existing?.id !== undefined) {
+      await studioDb.projects.update(existing.id, { deletedAt: Date.now() });
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export async function restoreProjectFromTrashInDb(projectKey: string): Promise<void> {
+  try {
+    const existing = await studioDb.projects.where('projectKey').equals(projectKey).first();
+    if (existing?.id !== undefined) {
+      await studioDb.projects.update(existing.id, { deletedAt: null, updatedAt: Date.now() });
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export async function permanentlyDeleteProjectFromDb(projectKey: string): Promise<void> {
   try {
     await studioDb.projects.where('projectKey').equals(projectKey).delete();
   } catch {
@@ -190,13 +303,13 @@ export async function saveAppPrefsToDb(prefs: { lang?: Language; mode?: StudioMo
 }
 
 export async function exportFullDatabaseJSON(): Promise<string> {
-  const projects = await listProjectsFromDb();
+  const projects = await listProjectsFromDb(false);
   const yarnStash = await studioDb.yarnStash.toArray().catch(() => []);
   const meta = await studioDb.meta.toArray().catch(() => []);
   return JSON.stringify(
     {
       schema: 'StitchGridStudioDB',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       projects,
       yarnStash,
@@ -224,6 +337,7 @@ export async function importFullDatabaseJSON(jsonStr: string): Promise<number> {
         title: safeText(p.title, 100, 'مشروع مستورد'),
         createdAt: Number.isFinite(p.createdAt) ? p.createdAt : Date.now(),
         updatedAt: Number.isFinite(p.updatedAt) ? p.updatedAt : Date.now(),
+        deletedAt: null,
         thumbnailDataUrl:
           typeof p.thumbnailDataUrl === 'string' && p.thumbnailDataUrl.startsWith('data:image/png;base64,')
             ? p.thumbnailDataUrl

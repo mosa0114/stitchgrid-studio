@@ -38,12 +38,18 @@ import { generateBlanketLayout, generateGrannyVariants } from '../utils/grannyEn
 import { normalizeHex } from '../utils/colorEngine';
 import { parseAndSanitizeProjectJSON } from '../utils/validators';
 import {
-  deleteProjectFromDb,
   getAppMeta,
   listProjectsFromDb,
+  listTrashedProjectsFromDb,
   loadProjectFromDb,
+  permanentlyDeleteProjectFromDb,
+  readSyncCrashRecoverySnapshot,
+  requestPersistentPrivateStorage,
+  restoreProjectFromTrashInDb,
   saveAppPrefsToDb,
   saveProjectToDb,
+  softDeleteProjectInDb,
+  writeSyncCrashRecoverySnapshot,
 } from '../db/projectDb';
 
 interface HistorySnapshot {
@@ -80,6 +86,9 @@ interface StudioStore {
   projectKey: string;
   projectTitle: string;
   savedProjects: ProjectSummaryItem[];
+  trashedProjects: ProjectSummaryItem[];
+  storageInfo: { persisted: boolean; usageMB: number; quotaMB: number };
+  saveStatus: 'saved' | 'saving';
   dbHydrated: boolean;
   lastSavedAt: number | null;
   mobileColorDrawerOpen: boolean;
@@ -126,11 +135,14 @@ interface StudioStore {
   hydrateFromDatabase: () => Promise<void>;
   refreshSavedProjects: () => Promise<void>;
   saveCurrentProject: () => Promise<void>;
+  flushSyncRecovery: () => void;
   loadSavedProject: (projectKey: string) => Promise<void>;
   createBlankProject: (opts: CreateBlankProjectOptions) => Promise<void>;
   duplicateSavedProject: (projectKey: string) => Promise<void>;
   createNewProject: () => Promise<void>;
   deleteSavedProject: (projectKey: string) => Promise<void>;
+  restoreTrashedProject: (projectKey: string) => Promise<void>;
+  permanentlyDeleteTrashedProject: (projectKey: string) => Promise<void>;
   setActiveColor: (hex: string) => void;
   setActiveTool: (tool: PixelTool) => void;
   setSoftBrushConfig: (cfg: Partial<{
@@ -221,6 +233,9 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   projectKey: 'default_project',
   projectTitle: 'غرزة وبكسل — مشروعي',
   savedProjects: [],
+  trashedProjects: [],
+  storageInfo: { persisted: false, usageMB: 0, quotaMB: 0 },
+  saveStatus: 'saved',
   dbHydrated: false,
   lastSavedAt: null,
   mobileColorDrawerOpen: false,
@@ -271,6 +286,8 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
 
   hydrateFromDatabase: async () => {
     try {
+      const storageInfo = await requestPersistentPrivateStorage();
+
       const savedLang = (await getAppMeta('lang')) as Language | undefined;
       if (savedLang === 'ar' || savedLang === 'en') {
         document.documentElement.dir = savedLang === 'ar' ? 'rtl' : 'ltr';
@@ -278,15 +295,30 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         set({ lang: savedLang });
       }
 
-      const list = await listProjectsFromDb();
-      const summaries: ProjectSummaryItem[] = list.map((p) => ({
+      // Check synchronous crash-recovery mirror in case the user closed the phone/tab mid-edit!
+      const recovery = readSyncCrashRecoverySnapshot();
+      let list = await listProjectsFromDb(false);
+
+      if (recovery) {
+        const dbMatch = list.find((p) => p.projectKey === recovery.projectKey);
+        if (!dbMatch || (recovery.updatedAt || 0) > (dbMatch.updatedAt || 0)) {
+          await saveProjectToDb(recovery);
+          list = await listProjectsFromDb(false);
+        }
+      }
+
+      const trashed = await listTrashedProjectsFromDb();
+      const mapSummary = (p: (typeof list)[number]): ProjectSummaryItem => ({
         projectKey: p.projectKey,
         title: p.title,
         updatedAt: p.updatedAt,
         width: p.pixelGrid?.width ?? 30,
         height: p.pixelGrid?.height ?? 25,
         thumbnailDataUrl: p.thumbnailDataUrl,
-      }));
+      });
+
+      const summaries = list.map(mapSummary);
+      const trashedSummaries = trashed.map(mapSummary);
 
       const lastKey = await getAppMeta('lastProjectKey');
       const target =
@@ -305,11 +337,20 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
           trackerStitchCount: target.tracker?.stitchCount || 0,
           trackerCompletedRows: target.tracker?.completedRows || [],
           savedProjects: summaries,
+          trashedProjects: trashedSummaries,
+          storageInfo,
           lastSavedAt: target.updatedAt,
+          saveStatus: 'saved',
           dbHydrated: true,
         });
       } else {
-        set({ savedProjects: summaries, dbHydrated: true });
+        set({
+          savedProjects: summaries,
+          trashedProjects: trashedSummaries,
+          storageInfo,
+          saveStatus: 'saved',
+          dbHydrated: true,
+        });
       }
     } catch {
       set({ dbHydrated: true });
@@ -317,20 +358,48 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   },
 
   refreshSavedProjects: async () => {
-    const list = await listProjectsFromDb();
+    const [list, trashed, storageInfo] = await Promise.all([
+      listProjectsFromDb(false),
+      listTrashedProjectsFromDb(),
+      requestPersistentPrivateStorage(),
+    ]);
+    const mapSummary = (p: (typeof list)[number]): ProjectSummaryItem => ({
+      projectKey: p.projectKey,
+      title: p.title,
+      updatedAt: p.updatedAt,
+      width: p.pixelGrid?.width ?? 30,
+      height: p.pixelGrid?.height ?? 25,
+      thumbnailDataUrl: p.thumbnailDataUrl,
+    });
     set({
-      savedProjects: list.map((p) => ({
-        projectKey: p.projectKey,
-        title: p.title,
-        updatedAt: p.updatedAt,
-        width: p.pixelGrid?.width ?? 30,
-        height: p.pixelGrid?.height ?? 25,
-        thumbnailDataUrl: p.thumbnailDataUrl,
-      })),
+      savedProjects: list.map(mapSummary),
+      trashedProjects: trashed.map(mapSummary),
+      storageInfo,
+    });
+  },
+
+  flushSyncRecovery: () => {
+    const s = get();
+    if (!s.dbHydrated) return;
+    writeSyncCrashRecoverySnapshot({
+      projectKey: s.projectKey,
+      title: s.projectTitle,
+      updatedAt: Date.now(),
+      userPalette: s.userPalette,
+      pixelGrid: s.pixelGrid,
+      granny: s.granny,
+      symbolsChart: s.symbolsChart,
+      tracker: {
+        source: s.trackerSource,
+        currentRow: s.trackerCurrentRow,
+        stitchCount: s.trackerStitchCount,
+        completedRows: s.trackerCompletedRows,
+      },
     });
   },
 
   saveCurrentProject: async () => {
+    set({ saveStatus: 'saving' });
     const s = get();
     await saveProjectToDb({
       projectKey: s.projectKey,
@@ -347,17 +416,23 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         completedRows: s.trackerCompletedRows,
       },
     });
-    const list = await listProjectsFromDb();
+    const [list, trashed] = await Promise.all([
+      listProjectsFromDb(false),
+      listTrashedProjectsFromDb(),
+    ]);
+    const mapSummary = (p: (typeof list)[number]): ProjectSummaryItem => ({
+      projectKey: p.projectKey,
+      title: p.title,
+      updatedAt: p.updatedAt,
+      width: p.pixelGrid?.width ?? 30,
+      height: p.pixelGrid?.height ?? 25,
+      thumbnailDataUrl: p.thumbnailDataUrl,
+    });
     set({
       lastSavedAt: Date.now(),
-      savedProjects: list.map((p) => ({
-        projectKey: p.projectKey,
-        title: p.title,
-        updatedAt: p.updatedAt,
-        width: p.pixelGrid?.width ?? 30,
-        height: p.pixelGrid?.height ?? 25,
-        thumbnailDataUrl: p.thumbnailDataUrl,
-      })),
+      saveStatus: 'saved',
+      savedProjects: list.map(mapSummary),
+      trashedProjects: trashed.map(mapSummary),
     });
   },
 
@@ -482,7 +557,17 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   },
 
   deleteSavedProject: async (projectKey) => {
-    await deleteProjectFromDb(projectKey);
+    await softDeleteProjectInDb(projectKey);
+    await get().refreshSavedProjects();
+  },
+
+  restoreTrashedProject: async (projectKey) => {
+    await restoreProjectFromTrashInDb(projectKey);
+    await get().refreshSavedProjects();
+  },
+
+  permanentlyDeleteTrashedProject: async (projectKey) => {
+    await permanentlyDeleteProjectFromDb(projectKey);
     await get().refreshSavedProjects();
   },
   setActiveColor: (hex) => set({ activeColor: normalizeHex(hex) }),

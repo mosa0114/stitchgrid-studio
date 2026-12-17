@@ -29,6 +29,7 @@ export const App: React.FC = () => {
     dbHydrated,
     hydrateFromDatabase,
     saveCurrentProject,
+    flushSyncRecovery,
   } = useStudioStore();
   const grannySvgRef = useRef<SVGSVGElement | null>(null);
   const symbolsSvgRef = useRef<SVGSVGElement | null>(null);
@@ -43,12 +44,14 @@ export const App: React.FC = () => {
     hydrateFromDatabase();
   }, [hydrateFromDatabase]);
 
-  // Debounced auto-save to IndexedDB (Dexie.js v2) ONLY after initial hydration finishes!
+  // Instant synchronous crash-recovery mirror + debounced IndexedDB save
   useEffect(() => {
     if (!dbHydrated) return;
+    // Immediately mirror into sync storage so even an instant swipe-close loses ZERO strokes!
+    flushSyncRecovery();
     const timer = setTimeout(() => {
       saveCurrentProject();
-    }, 800);
+    }, 500);
     return () => clearTimeout(timer);
   }, [
     dbHydrated,
@@ -62,7 +65,24 @@ export const App: React.FC = () => {
     trackerStitchCount,
     trackerCompletedRows,
     saveCurrentProject,
+    flushSyncRecovery,
   ]);
+
+  // Flush synchronously whenever the user closes the tab, refreshes, or switches apps on mobile!
+  useEffect(() => {
+    const onExit = () => flushSyncRecovery();
+    const onVisChange = () => {
+      if (document.visibilityState === 'hidden') flushSyncRecovery();
+    };
+    window.addEventListener('pagehide', onExit);
+    window.addEventListener('beforeunload', onExit);
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      window.removeEventListener('pagehide', onExit);
+      window.removeEventListener('beforeunload', onExit);
+      document.removeEventListener('visibilitychange', onVisChange);
+    };
+  }, [flushSyncRecovery]);
 
   // Global Undo/Redo keyboard shortcuts
   useEffect(() => {

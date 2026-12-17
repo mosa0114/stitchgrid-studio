@@ -42,6 +42,7 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
     setMode,
     projectTitle,
     savedProjects,
+    saveStatus,
     setNewFileModalOpen,
     setDbModalOpen,
     setComplianceModalOpen,
@@ -116,7 +117,15 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
             <div className="text-xs font-bold text-[#1E293B] truncate">{projectTitle}</div>
             <div className="text-[10px] text-[#0F766E] hidden sm:flex items-center gap-1 font-medium">
               <Database className="w-3 h-3" />
-              <span>{isAr ? `الداتا بيس (${savedProjects.length})` : `DB (${savedProjects.length})`}</span>
+              <span>
+                {saveStatus === 'saving'
+                  ? isAr
+                    ? 'جاري الحفظ...'
+                    : 'Saving...'
+                  : isAr
+                    ? `محفوظ ✓ (${savedProjects.length})`
+                    : `Saved ✓ (${savedProjects.length})`}
+              </span>
             </div>
           </div>
         </button>
