@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --bg-workbench: #ECEFF3;
+    --bg-panel: #FFFFFF;
+    --bg-subtle: #F4F7FA;
+    --border-hairline: #D5DCE4;
+    --ink-primary: #1E293B;
+    --ink-muted: #52637A;
+    --accent-cobalt: #2563EB;
+    --accent-teal: #0F766E;
+  }
+
+  html, body, #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    overflow: hidden;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom slim scrollbars for studio panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+.drafting-surface {
+  background-color: #E7ECF2;
+  background-image:
+    radial-gradient(#C2CDD9 0.85px, transparent 0.85px);
+  background-size: 16px 16px;
+}

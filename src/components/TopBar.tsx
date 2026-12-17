@@ -1,0 +1,314 @@
+import React, { useRef, useState } from 'react';
+import {
+  Grid3X3,
+  LayoutGrid,
+  Compass,
+  PlayCircle,
+  Download,
+  Upload,
+  Undo2,
+  Redo2,
+  Languages,
+  FileImage,
+  FileText,
+  FileCode2,
+  FolderDown,
+  ChevronDown,
+  FolderOpen,
+  FilePlus2,
+  Database,
+  Palette,
+} from 'lucide-react';
+import { useStudioStore } from '../store/useStudioStore';
+import { StudioMode } from '../types/studio';
+import {
+  downloadGrannyPDF,
+  downloadGrannyPNG,
+  downloadPixelPDF,
+  downloadPixelPNG,
+  downloadSVGElement,
+} from '../utils/patternExporter';
+
+interface TopBarProps {
+  grannySvgRef: React.RefObject<SVGSVGElement | null>;
+  symbolsSvgRef: React.RefObject<SVGSVGElement | null>;
+}
+
+export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) => {
+  const {
+    lang,
+    setLang,
+    mode,
+    setMode,
+    projectTitle,
+    savedProjects,
+    setNewFileModalOpen,
+    setDbModalOpen,
+    mobileColorDrawerOpen,
+    setMobileColorDrawerOpen,
+    pixelGrid,
+    userPalette,
+    granny,
+    undoStack,
+    redoStack,
+    undo,
+    redo,
+    exportProjectJSON,
+    importProjectJSON,
+  } = useStudioStore();
+
+  const [exportOpen, setExportOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const isAr = lang === 'ar';
+
+  const tabs: { id: StudioMode; labelAr: string; labelEn: string; icon: React.ReactNode }[] = [
+    { id: 'pixel', labelAr: 'الشبكة والبكسل', labelEn: 'Pixel & Grid', icon: <Grid3X3 className="w-4 h-4" /> },
+    { id: 'granny', labelAr: 'مربعات الجراني', labelEn: 'Granny Squares', icon: <LayoutGrid className="w-4 h-4" /> },
+    { id: 'symbols', labelAr: 'رموز الكروشيه', labelEn: 'Stitch Charts', icon: <Compass className="w-4 h-4" /> },
+    { id: 'tracker', labelAr: 'المتابعة المباشرة', labelEn: 'Live Tracker', icon: <PlayCircle className="w-4 h-4" /> },
+  ];
+
+  const handleSaveJSON = () => {
+    const blob = new Blob([exportProjectJSON()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'stitchgrid-project.stitchgrid.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    setExportOpen(false);
+  };
+
+  const handleImportJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        importProjectJSON(reader.result);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  return (
+    <header className="h-12 bg-white border-b border-[#D5DCE4] px-2.5 flex items-center justify-between gap-2 shrink-0 z-30">
+      {/* Brand + Database Projects Button + Quick New Blank File Button */}
+      <div className="flex items-center gap-1.5 min-w-0">
+        <button
+          data-testid="open-db-modal-btn"
+          onClick={() => setDbModalOpen(true)}
+          className="flex items-center gap-1.5 px-1.5 py-1 rounded-md hover:bg-[#F3F6FA] border border-transparent hover:border-[#D5DCE4] text-start cursor-pointer min-w-0"
+          title={isAr ? 'مشاريعي وقاعدة البيانات المحلية' : 'Projects & Local Database'}
+        >
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-md bg-[#1E293B] text-white flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="3" y="3" width="8" height="8" rx="1" fill="#2563EB" stroke="none" />
+              <rect x="13" y="3" width="8" height="8" rx="1" />
+              <rect x="3" y="13" width="8" height="8" rx="1" />
+              <circle cx="17" cy="17" r="3.5" stroke="#38BDF8" />
+            </svg>
+          </div>
+          <div className="leading-tight max-w-24 sm:max-w-36 truncate">
+            <div className="text-xs font-bold text-[#1E293B] truncate">{projectTitle}</div>
+            <div className="text-[10px] text-[#0F766E] hidden sm:flex items-center gap-1 font-medium">
+              <Database className="w-3 h-3" />
+              <span>{isAr ? `الداتا بيس (${savedProjects.length})` : `DB (${savedProjects.length})`}</span>
+            </div>
+          </div>
+        </button>
+
+        <button
+          data-testid="new-file-btn"
+          onClick={() => setNewFileModalOpen(true)}
+          title={isAr ? 'إنشاء ملف جديد (لوحة بيضاء بمقاس مخصص)' : 'New Blank White File'}
+          className="flex items-center gap-1 px-2 py-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#EFF6FF] hover:border-[#2563EB] text-[#1E293B] hover:text-[#2563EB] text-xs font-semibold shrink-0 cursor-pointer"
+        >
+          <FilePlus2 className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">{isAr ? 'جديد' : 'New'}</span>
+        </button>
+      </div>
+
+      {/* Desktop Studio Mode Tabs (on Mobile, moved cleanly to MobileBottomNav!) */}
+      <nav className="hidden md:flex items-center bg-[#F1F5F9] p-1 rounded-lg border border-[#D5DCE4]/70 gap-0.5">
+        {tabs.map((tab) => {
+          const active = mode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              data-testid={`tab-${tab.id}`}
+              onClick={() => setMode(tab.id)}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                active
+                  ? 'bg-white text-[#1E293B] shadow-xs border border-[#CBD5E1]'
+                  : 'text-[#52637A] hover:text-[#1E293B] hover:bg-white/60'
+              }`}
+            >
+              <span className={active ? 'text-[#2563EB]' : ''}>{tab.icon}</span>
+              <span>{isAr ? tab.labelAr : tab.labelEn}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Right Actions */}
+      <div className="flex items-center gap-1.5 shrink-0">
+        {mode === 'pixel' && (
+          <div className="flex items-center border border-[#D5DCE4] rounded-md bg-white overflow-hidden">
+            <button
+              onClick={undo}
+              disabled={undoStack.length === 0}
+              title={isAr ? 'تراجع (Ctrl+Z)' : 'Undo (Ctrl+Z)'}
+              className="p-1.5 text-[#334155] hover:bg-[#F3F6FA] disabled:opacity-35 cursor-pointer"
+            >
+              <Undo2 className="w-4 h-4" />
+            </button>
+            <div className="w-px h-4 bg-[#D5DCE4]" />
+            <button
+              onClick={redo}
+              disabled={redoStack.length === 0}
+              title={isAr ? 'إعادة (Ctrl+Y)' : 'Redo (Ctrl+Y)'}
+              className="p-1.5 text-[#334155] hover:bg-[#F3F6FA] disabled:opacity-35 cursor-pointer"
+            >
+              <Redo2 className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Tablet/Mobile Color Drawer Button (on md-lg tablets where right panel is hidden) */}
+        {mode !== 'tracker' && (
+          <button
+            onClick={() => setMobileColorDrawerOpen(!mobileColorDrawerOpen)}
+            className="hidden md:flex lg:hidden p-1.5 rounded-md border border-[#D5DCE4] bg-white text-[#2563EB] cursor-pointer"
+            title={isAr ? 'لوحة الألوان والخيوط' : 'Colors & Yarns'}
+          >
+            <Palette className="w-4 h-4" />
+          </button>
+        )}
+
+        {/* Export Dropdown */}
+        <div className="relative">
+          <button
+            data-testid="export-menu-btn"
+            onClick={() => setExportOpen((v) => !v)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium transition-colors cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">{isAr ? 'تصدير وحفظ' : 'Export'}</span>
+            <ChevronDown className="w-3 h-3 opacity-80" />
+          </button>
+
+          {exportOpen && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setExportOpen(false)} />
+              <div
+                className={`absolute top-full mt-1.5 w-60 bg-white border border-[#D5DCE4] rounded-lg shadow-lg py-1 z-50 ${
+                  isAr ? 'left-0' : 'right-0'
+                }`}
+              >
+                <button
+                  onClick={() => {
+                    downloadPixelPNG(pixelGrid, userPalette);
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#F3F6FA] cursor-pointer"
+                >
+                  <FileImage className="w-4 h-4 text-[#2563EB]" />
+                  <span>{isAr ? 'تصدير باترون الشبكة PNG' : 'Export Grid PNG (with Grid)'}</span>
+                </button>
+                <button
+                  onClick={() => {
+                    downloadPixelPDF(pixelGrid, userPalette, projectTitle, lang);
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#F3F6FA] cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-[#0F766E]" />
+                  <span>{isAr ? 'تصدير باترون الشبكة PDF (عربي)' : 'Export Grid Printable PDF'}</span>
+                </button>
+                <div className="my-1 border-t border-[#E2E8F0]" />
+                <button
+                  onClick={() => {
+                    downloadGrannyPNG(
+                      mode === 'symbols' ? symbolsSvgRef.current : grannySvgRef.current,
+                      mode === 'symbols' ? 'crochet-chart.png' : 'granny-blanket.png'
+                    );
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#F3F6FA] cursor-pointer"
+                >
+                  <FileImage className="w-4 h-4 text-[#0284C7]" />
+                  <span>
+                    {isAr ? 'تصدير الجراني / الرموز PNG' : 'Export Granny / Chart PNG'}
+                  </span>
+                </button>
+                <button
+                  onClick={() => {
+                    downloadSVGElement(
+                      mode === 'symbols' ? symbolsSvgRef.current : grannySvgRef.current,
+                      mode === 'symbols' ? 'crochet-chart.svg' : 'granny-blanket.svg'
+                    );
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#F3F6FA] cursor-pointer"
+                >
+                  <FileCode2 className="w-4 h-4 text-[#7C3AED]" />
+                  <span>{isAr ? 'تصدير الجراني / الرموز SVG' : 'Export Granny / Chart SVG'}</span>
+                </button>
+                <button
+                  onClick={() => {
+                    downloadGrannyPDF(granny, grannySvgRef.current, lang);
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#F3F6FA] cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-[#B45309]" />
+                  <span>{isAr ? 'تصدير خطة الجراني PDF (عربي)' : 'Export Granny Plan PDF'}</span>
+                </button>
+                <div className="my-1 border-t border-[#E2E8F0]" />
+                <button
+                  onClick={handleSaveJSON}
+                  className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#F3F6FA] cursor-pointer"
+                >
+                  <FolderDown className="w-4 h-4 text-[#334155]" />
+                  <span>{isAr ? 'تصدير ملف مشروع (.json)' : 'Export Project (.json)'}</span>
+                </button>
+                <button
+                  onClick={() => {
+                    fileInputRef.current?.click();
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#F3F6FA] cursor-pointer"
+                >
+                  <Upload className="w-4 h-4 text-[#334155]" />
+                  <span>{isAr ? 'استيراد ملف مشروع (.json)' : 'Import Project (.json)'}</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json"
+          className="hidden"
+          onChange={handleImportJSON}
+        />
+
+        {/* Language Toggle */}
+        <button
+          data-testid="lang-toggle-btn"
+          onClick={() => setLang(isAr ? 'en' : 'ar')}
+          className="flex items-center gap-1 px-2 py-1.5 rounded-md border border-[#D5DCE4] bg-white hover:bg-[#F3F6FA] text-xs font-medium text-[#334155] cursor-pointer"
+          title="Switch Language"
+        >
+          <Languages className="w-3.5 h-3.5" />
+          <span className="font-mono-num">{isAr ? 'EN' : 'عربي'}</span>
+        </button>
+      </div>
+    </header>
+  );
+};
