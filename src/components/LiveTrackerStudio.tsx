@@ -542,9 +542,10 @@ export const LiveTrackerStudio: React.FC = () => {
               </span>
               <button
                 onClick={() => incrementStitch(1)}
-                className="w-6 h-6 rounded bg-[#0F766E] text-white hover:bg-[#115E59] flex items-center justify-center cursor-pointer"
+                className="px-3 h-8 sm:w-7 sm:h-7 sm:px-0 rounded bg-[#0F766E] text-white hover:bg-[#115E59] flex items-center justify-center gap-1 font-bold text-xs cursor-pointer"
               >
-                <Plus className="w-3 h-3" />
+                <Plus className="w-3.5 h-3.5" />
+                <span className="sm:hidden">1</span>
               </button>
               <button
                 onClick={resetStitchCounter}

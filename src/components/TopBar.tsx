@@ -18,6 +18,9 @@ import {
   Database,
   Palette,
   ShieldCheck,
+  PanelLeft,
+  PanelRight,
+  Maximize2,
 } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
 import { StudioMode } from '../types/studio';
@@ -48,6 +51,11 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
     setComplianceModalOpen,
     mobileColorDrawerOpen,
     setMobileColorDrawerOpen,
+    desktopToolsOpen,
+    desktopColorsOpen,
+    toggleDesktopTools,
+    toggleDesktopColors,
+    toggleZenMode,
     pixelGrid,
     userPalette,
     granny,
@@ -186,6 +194,46 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
             </button>
           </div>
         )}
+
+        {/* Desktop Panel Hide/Show Toggles + Full-Canvas Focus Mode (Works on Phone & PC!) */}
+        {mode !== 'tracker' && (
+          <div className="hidden md:flex items-center border border-[#D5DCE4] rounded-md bg-white overflow-hidden">
+            <button
+              data-testid="toggle-desktop-tools-btn"
+              onClick={toggleDesktopTools}
+              aria-label={isAr ? 'إخفاء أو إظهار قائمة الأدوات' : 'Toggle Tools Panel'}
+              title={isAr ? 'إخفاء / إظهار الأدوات' : 'Show / Hide Tools Panel'}
+              className={`p-1.5 cursor-pointer ${
+                desktopToolsOpen ? 'text-[#2563EB] bg-[#EFF6FF]' : 'text-[#64748B] hover:bg-[#F3F6FA]'
+              }`}
+            >
+              <PanelRight className="w-4 h-4" />
+            </button>
+            <div className="w-px h-4 bg-[#D5DCE4]" />
+            <button
+              data-testid="toggle-desktop-colors-btn"
+              onClick={toggleDesktopColors}
+              aria-label={isAr ? 'إخفاء أو إظهار قائمة الألوان' : 'Toggle Colors Panel'}
+              title={isAr ? 'إخفاء / إظهار الألوان' : 'Show / Hide Colors Panel'}
+              className={`p-1.5 cursor-pointer ${
+                desktopColorsOpen ? 'text-[#2563EB] bg-[#EFF6FF]' : 'text-[#64748B] hover:bg-[#F3F6FA]'
+              }`}
+            >
+              <PanelLeft className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Full-Canvas Zen Mode Toggle (1-Tap Hide All Toolbars on Phone & Desktop!) */}
+        <button
+          data-testid="toggle-zen-mode-btn"
+          onClick={toggleZenMode}
+          aria-label={isAr ? 'إخفاء جميع القوائم لملء الشاشة' : 'Hide all panels for full-canvas focus'}
+          title={isAr ? 'وضع ملء الشاشة (إخفاء القوائم — Tab)' : 'Full-Canvas Focus Mode (Tab)'}
+          className="p-1.5 rounded-md border border-[#D5DCE4] bg-white hover:bg-[#EFF6FF] hover:border-[#2563EB] text-[#334155] hover:text-[#2563EB] cursor-pointer"
+        >
+          <Maximize2 className="w-4 h-4" />
+        </button>
 
         {/* Tablet/Mobile Color Drawer Button (on md-lg tablets where right panel is hidden) */}
         {mode !== 'tracker' && (

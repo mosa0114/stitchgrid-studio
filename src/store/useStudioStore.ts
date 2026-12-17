@@ -93,6 +93,9 @@ interface StudioStore {
   lastSavedAt: number | null;
   mobileColorDrawerOpen: boolean;
   mobileToolsDrawerOpen: boolean;
+  desktopToolsOpen: boolean;
+  desktopColorsOpen: boolean;
+  zenMode: boolean; // Full-Canvas mode (hides all toolbars/nav with 1-tap restore!)
   newFileModalOpen: boolean;
   dbModalOpen: boolean;
   complianceModalOpen: boolean;
@@ -129,6 +132,10 @@ interface StudioStore {
   setProjectTitle: (title: string) => void;
   setMobileColorDrawerOpen: (open: boolean) => void;
   setMobileToolsDrawerOpen: (open: boolean) => void;
+  toggleDesktopTools: () => void;
+  toggleDesktopColors: () => void;
+  toggleZenMode: () => void;
+  setZenMode: (zen: boolean) => void;
   setNewFileModalOpen: (open: boolean) => void;
   setDbModalOpen: (open: boolean) => void;
   setComplianceModalOpen: (open: boolean) => void;
@@ -240,6 +247,9 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   lastSavedAt: null,
   mobileColorDrawerOpen: false,
   mobileToolsDrawerOpen: false,
+  desktopToolsOpen: true,
+  desktopColorsOpen: true,
+  zenMode: false,
   newFileModalOpen: false,
   dbModalOpen: false,
   complianceModalOpen: false,
@@ -280,6 +290,16 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
     set({ mobileColorDrawerOpen, ...(mobileColorDrawerOpen ? { mobileToolsDrawerOpen: false } : {}) }),
   setMobileToolsDrawerOpen: (mobileToolsDrawerOpen) =>
     set({ mobileToolsDrawerOpen, ...(mobileToolsDrawerOpen ? { mobileColorDrawerOpen: false } : {}) }),
+  toggleDesktopTools: () => set((s) => ({ desktopToolsOpen: !s.desktopToolsOpen })),
+  toggleDesktopColors: () => set((s) => ({ desktopColorsOpen: !s.desktopColorsOpen })),
+  toggleZenMode: () =>
+    set((s) => ({
+      zenMode: !s.zenMode,
+      mobileColorDrawerOpen: false,
+      mobileToolsDrawerOpen: false,
+    })),
+  setZenMode: (zenMode) =>
+    set({ zenMode, mobileColorDrawerOpen: false, mobileToolsDrawerOpen: false }),
   setNewFileModalOpen: (newFileModalOpen) => set({ newFileModalOpen }),
   setDbModalOpen: (dbModalOpen) => set({ dbModalOpen }),
   setComplianceModalOpen: (complianceModalOpen) => set({ complianceModalOpen }),

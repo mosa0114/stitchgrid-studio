@@ -50,6 +50,8 @@ export const ColorYarnPanel: React.FC = () => {
     setMode,
     mobileColorDrawerOpen,
     setMobileColorDrawerOpen,
+    desktopColorsOpen,
+    zenMode,
   } = useStudioStore();
 
   const isAr = lang === 'ar';
@@ -254,7 +256,7 @@ export const ColorYarnPanel: React.FC = () => {
     <>
       {mobileColorDrawerOpen && (
         <div
-          className="lg:hidden fixed inset-0 bg-black/35 z-40"
+          className="fixed inset-0 bg-black/35 z-40"
           onClick={() => setMobileColorDrawerOpen(false)}
         />
       )}
@@ -263,12 +265,14 @@ export const ColorYarnPanel: React.FC = () => {
         className={`${
           mobileColorDrawerOpen
             ? 'fixed inset-x-0 bottom-0 md:inset-y-12 md:inset-x-auto md:end-0 z-50 max-h-[82dvh] md:max-h-none rounded-t-2xl md:rounded-none shadow-2xl flex w-full md:w-80 border-t md:border-t-0 md:border-s'
-            : 'hidden lg:flex w-76 border-s'
+            : desktopColorsOpen && !zenMode
+              ? 'hidden lg:flex w-76 border-s'
+              : 'hidden'
         } bg-white border-[#D5DCE4] flex-col h-full shrink-0 overflow-hidden`}
       >
-        {/* Mobile/Tablet Bottom Sheet Handle & Header */}
+        {/* Mobile/Tablet/Zen Bottom Sheet Handle & Header */}
         {mobileColorDrawerOpen && (
-          <div className="lg:hidden flex flex-col gap-1.5 px-3 pt-2 pb-2 bg-white border-b border-[#E2E8F0]">
+          <div className="flex flex-col gap-1.5 px-3 pt-2 pb-2 bg-white border-b border-[#E2E8F0]">
             <div className="md:hidden w-10 h-1 rounded-full bg-[#CBD5E1] mx-auto" />
             <div className="flex items-center justify-between text-xs font-bold text-[#1E293B]">
               <span>{isAr ? 'الألوان ومكتبة الخيوط والصور' : 'Colors, Yarn DB & Image Import'}</span>

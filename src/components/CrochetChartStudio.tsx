@@ -192,6 +192,8 @@ export const CrochetChartStudio: React.FC<CrochetChartStudioProps> = ({ svgRef }
     mobileToolsDrawerOpen,
     setMobileToolsDrawerOpen,
     setMobileColorDrawerOpen,
+    desktopToolsOpen,
+    zenMode,
   } = useStudioStore();
 
   const isAr = lang === 'ar';
@@ -318,12 +320,14 @@ export const CrochetChartStudio: React.FC<CrochetChartStudioProps> = ({ svgRef }
         />
       )}
 
-      {/* Left Stitch Symbol Palette (Bottom Sheet on Mobile!) */}
+      {/* Left Stitch Symbol Palette (Bottom Sheet on Mobile, Collapsible Sidebar on Desktop!) */}
       <aside
         className={`${
           mobileToolsDrawerOpen
             ? 'fixed inset-x-0 bottom-0 z-50 max-h-[78dvh] rounded-t-2xl shadow-2xl flex w-full border-t'
-            : 'hidden md:flex w-68 border-e'
+            : desktopToolsOpen && !zenMode
+              ? 'hidden md:flex w-68 border-e'
+              : 'hidden'
         } bg-white border-[#D5DCE4] flex-col overflow-y-auto p-3 space-y-4 shrink-0`}
       >
         {mobileToolsDrawerOpen && (
@@ -354,7 +358,10 @@ export const CrochetChartStudio: React.FC<CrochetChartStudioProps> = ({ svgRef }
               return (
                 <button
                   key={s.type}
-                  onClick={() => setActiveSymbol(s.type)}
+                  onClick={() => {
+                    setActiveSymbol(s.type);
+                    if (mobileToolsDrawerOpen) setMobileToolsDrawerOpen(false);
+                  }}
                   className={`p-1.5 rounded-md border flex flex-col items-center gap-0.5 text-center transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]'
@@ -693,62 +700,66 @@ export const CrochetChartStudio: React.FC<CrochetChartStudioProps> = ({ svgRef }
           </svg>
         </div>
 
-        <div className="hidden md:flex h-9 bg-white/95 border-t border-[#D5DCE4] px-3 items-center justify-between text-[11px] text-[#475569] shrink-0">
-          <span>
-            {isAr
-              ? 'انقر في أي مكان لإضافة الرمز النشط، اسحب للتحريك، أو استخدم مفاتيح الأسهم وDelete.'
-              : 'Click anywhere to place symbol, drag to move, or use Arrow keys & Delete.'}
-          </span>
-          <span className="font-mono-num font-semibold text-[#1E293B]">
-            {symbolsChart.nodes.length} {isAr ? 'غرزة' : 'symbols'}
-          </span>
-        </div>
+        {!zenMode && (
+          <div className="hidden md:flex h-9 bg-white/95 border-t border-[#D5DCE4] px-3 items-center justify-between text-[11px] text-[#475569] shrink-0">
+            <span>
+              {isAr
+                ? 'انقر في أي مكان لإضافة الرمز النشط، اسحب للتحريك، أو استخدم مفاتيح الأسهم وDelete.'
+                : 'Click anywhere to place symbol, drag to move, or use Arrow keys & Delete.'}
+            </span>
+            <span className="font-mono-num font-semibold text-[#1E293B]">
+              {symbolsChart.nodes.length} {isAr ? 'غرزة' : 'symbols'}
+            </span>
+          </div>
+        )}
 
         {/* Mobile Thumb-Zone Symbol Strip */}
-        <div
-          data-testid="mobile-symbols-bar"
-          className="md:hidden bg-white border-t border-[#D5DCE4] px-2 py-1.5 flex items-center gap-1.5 shrink-0"
-        >
-          <button
-            onClick={() => setMobileColorDrawerOpen(true)}
-            className="p-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] shrink-0 cursor-pointer"
-            title={isAr ? 'لون الرمز' : 'Symbol Color'}
+        {!zenMode && (
+          <div
+            data-testid="mobile-symbols-bar"
+            className="md:hidden bg-white border-t border-[#D5DCE4] px-2 py-1.5 flex items-center gap-1.5 shrink-0"
           >
-            <span
-              className="block w-5 h-5 rounded-full border border-black/25"
-              style={{ backgroundColor: activeColor }}
-            />
-          </button>
+            <button
+              onClick={() => setMobileColorDrawerOpen(true)}
+              className="p-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] shrink-0 cursor-pointer"
+              title={isAr ? 'لون الرمز' : 'Symbol Color'}
+            >
+              <span
+                className="block w-5 h-5 rounded-full border border-black/25"
+                style={{ backgroundColor: activeColor }}
+              />
+            </button>
 
-          <div className="flex-1 flex items-center gap-1 overflow-x-auto">
-            {SYMBOL_DEFS.slice(0, 8).map((s) => {
-              const active = symbolsChart.activeSymbol === s.type;
-              return (
-                <button
-                  key={s.type}
-                  onClick={() => setActiveSymbol(s.type)}
-                  className={`p-1 rounded-lg border shrink-0 flex flex-col items-center cursor-pointer ${
-                    active
-                      ? 'bg-[#EFF6FF] border-[#2563EB]'
-                      : 'bg-white border-[#E2E8F0]'
-                  }`}
-                >
-                  <svg width={24} height={22} viewBox="-20 -20 40 40">
-                    {renderCrochetSymbolGlyph(s.type, active ? '#2563EB' : '#1E293B')}
-                  </svg>
-                </button>
-              );
-            })}
+            <div className="flex-1 flex items-center gap-1 overflow-x-auto">
+              {SYMBOL_DEFS.slice(0, 8).map((s) => {
+                const active = symbolsChart.activeSymbol === s.type;
+                return (
+                  <button
+                    key={s.type}
+                    onClick={() => setActiveSymbol(s.type)}
+                    className={`p-1 rounded-lg border shrink-0 flex flex-col items-center cursor-pointer ${
+                      active
+                        ? 'bg-[#EFF6FF] border-[#2563EB]'
+                        : 'bg-white border-[#E2E8F0]'
+                    }`}
+                  >
+                    <svg width={24} height={22} viewBox="-20 -20 40 40">
+                      {renderCrochetSymbolGlyph(s.type, active ? '#2563EB' : '#1E293B')}
+                    </svg>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              onClick={() => setMobileToolsDrawerOpen(true)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1E293B] text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>{isAr ? 'كل الرموز' : 'All'}</span>
+            </button>
           </div>
-
-          <button
-            onClick={() => setMobileToolsDrawerOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1E293B] text-white text-[11px] font-semibold shrink-0 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>{isAr ? 'كل الرموز' : 'All'}</span>
-          </button>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { Eye, Undo2, Hand, Pencil } from 'lucide-react';
 import { useStudioStore } from './store/useStudioStore';
 import { TopBar } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -17,6 +18,14 @@ export const App: React.FC = () => {
     lang,
     undo,
     redo,
+    undoStack,
+    activeTool,
+    setActiveTool,
+    activeColor,
+    zenMode,
+    toggleZenMode,
+    setZenMode,
+    setMobileColorDrawerOpen,
     pixelGrid,
     granny,
     symbolsChart,
@@ -84,9 +93,19 @@ export const App: React.FC = () => {
     };
   }, [flushSyncRecovery]);
 
-  // Global Undo/Redo keyboard shortcuts
+  // Global Undo/Redo & Tab (Hide/Show UI Zen Mode) keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (e.key === 'Tab' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+        e.preventDefault();
+        toggleZenMode();
+        return;
+      }
+      if (e.key === 'Escape' && zenMode) {
+        setZenMode(false);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -98,11 +117,58 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo]);
+  }, [undo, redo, toggleZenMode, zenMode, setZenMode]);
+
+  const isAr = lang === 'ar';
 
   return (
     <div className="h-[100dvh] w-screen flex flex-col overflow-hidden bg-[#ECEFF3] text-[#1E293B]">
-      <TopBar grannySvgRef={grannySvgRef} symbolsSvgRef={symbolsSvgRef} />
+      {!zenMode && <TopBar grannySvgRef={grannySvgRef} symbolsSvgRef={symbolsSvgRef} />}
+
+      {/* Minimal Floating Pill when UI is Hidden (Zen Full-Canvas Mode on Phone & PC!) */}
+      {zenMode && (
+        <div
+          data-testid="zen-restore-bar"
+          className="fixed top-2.5 start-2.5 z-50 flex items-center gap-1.5 bg-[#1E293B]/92 text-white px-2.5 py-1.5 rounded-full shadow-lg backdrop-blur-xs"
+        >
+          <button
+            data-testid="exit-zen-mode-btn"
+            onClick={() => setZenMode(false)}
+            className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-[11px] font-bold cursor-pointer"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>{isAr ? 'إظهار الأدوات' : 'Show UI'}</span>
+          </button>
+
+          {mode === 'pixel' && (
+            <>
+              <button
+                onClick={() => setActiveTool(activeTool === 'pan' ? 'pencil' : 'pan')}
+                className={`p-1.5 rounded-full cursor-pointer ${
+                  activeTool === 'pan' ? 'bg-[#38BDF8] text-[#0F172A]' : 'bg-white/15 hover:bg-white/25'
+                }`}
+                title={isAr ? 'تبديل قلم / تصفح' : 'Toggle Pen / Pan'}
+              >
+                {activeTool === 'pan' ? <Hand className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                onClick={() => setMobileColorDrawerOpen(true)}
+                className="w-6 h-6 rounded-full border-2 border-white shadow-xs cursor-pointer"
+                style={{ backgroundColor: activeColor }}
+                title={isAr ? 'الألوان' : 'Colors'}
+              />
+              <button
+                onClick={undo}
+                disabled={undoStack.length === 0}
+                className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 disabled:opacity-35 cursor-pointer"
+                title={isAr ? 'تراجع' : 'Undo'}
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       <main className="flex-1 flex min-h-0 overflow-hidden relative">
         {mode === 'pixel' && <PixelStudio />}
@@ -113,7 +179,7 @@ export const App: React.FC = () => {
         {mode !== 'tracker' && <ColorYarnPanel />}
       </main>
 
-      <MobileBottomNav />
+      {!zenMode && <MobileBottomNav />}
       <NewProjectModal />
       <DatabaseProjectsModal />
       <ComplianceModal />

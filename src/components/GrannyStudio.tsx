@@ -16,6 +16,8 @@ import {
   ArrowUpDown,
   ClipboardList,
   SlidersHorizontal,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
 import { GrannySquareSVG } from './GrannySquareSVG';
@@ -52,11 +54,14 @@ export const GrannyStudio: React.FC<GrannyStudioProps> = ({ svgRef }) => {
     mobileToolsDrawerOpen,
     setMobileToolsDrawerOpen,
     setMobileColorDrawerOpen,
+    desktopToolsOpen,
+    zenMode,
   } = useStudioStore();
 
   const isAr = lang === 'ar';
   const [swapMode, setSwapMode] = useState(false);
   const [swapFirstIdx, setSwapFirstIdx] = useState<number | null>(null);
+  const [blanketZoom, setBlanketZoom] = useState(1);
 
   const activeVariant =
     granny.variants.find((v) => v.id === granny.activeVariantId) || granny.variants[0];
@@ -115,12 +120,14 @@ export const GrannyStudio: React.FC<GrannyStudioProps> = ({ svgRef }) => {
         />
       )}
 
-      {/* Left Inspector: Granny Round Designer & Generator (Bottom Sheet on Mobile!) */}
+      {/* Left Inspector: Granny Round Designer & Generator (Bottom Sheet on Mobile, Collapsible on Desktop!) */}
       <aside
         className={`${
           mobileToolsDrawerOpen
             ? 'fixed inset-x-0 bottom-0 z-50 max-h-[78dvh] rounded-t-2xl shadow-2xl flex w-full border-t'
-            : 'hidden md:flex w-72 border-e'
+            : desktopToolsOpen && !zenMode
+              ? 'hidden md:flex w-72 border-e'
+              : 'hidden'
         } bg-white border-[#D5DCE4] flex-col overflow-y-auto p-3 space-y-4 shrink-0`}
       >
         {mobileToolsDrawerOpen && (
@@ -588,8 +595,9 @@ export const GrannyStudio: React.FC<GrannyStudioProps> = ({ svgRef }) => {
 
       {/* Main Center Stage: Blanket Layout Planner + Variant Tray */}
       <div className="flex-1 flex flex-col min-w-0 drafting-surface overflow-hidden">
-        {/* Top Variants Strip */}
-        <div className="bg-white/95 border-b border-[#D5DCE4] px-3 py-2 flex items-center gap-2 overflow-x-auto shrink-0">
+        {/* Top Variants Strip (hidden in Zen focus mode!) */}
+        {!zenMode && (
+          <div className="bg-white/95 border-b border-[#D5DCE4] px-3 py-2 flex items-center gap-2 overflow-x-auto shrink-0">
           <button
             onClick={() => {
               setSwapMode((v) => !v);
@@ -652,10 +660,14 @@ export const GrannyStudio: React.FC<GrannyStudioProps> = ({ svgRef }) => {
             <span>{isAr ? 'مربع جديد' : 'New Square'}</span>
           </button>
         </div>
+        )}
 
-        {/* Interactive Blanket SVG Canvas */}
-        <div className="flex-1 overflow-auto flex items-center justify-center p-6">
-          <div className="bg-white/80 p-4 rounded-xl border border-[#CBD5E1] shadow-sm">
+        {/* Interactive Blanket SVG Canvas with Smooth Zoom */}
+        <div className="flex-1 overflow-auto flex items-center justify-center p-4 sm:p-6">
+          <div
+            className="bg-white/80 p-3 sm:p-4 rounded-xl border border-[#CBD5E1] shadow-sm transition-transform origin-center"
+            style={{ transform: `scale(${blanketZoom})` }}
+          >
             <svg
               ref={svgRef}
               width={svgW}
@@ -744,60 +756,83 @@ export const GrannyStudio: React.FC<GrannyStudioProps> = ({ svgRef }) => {
         </div>
 
         {/* Bottom Helper Bar (Desktop) */}
-        <div className="hidden md:flex h-9 bg-white/95 border-t border-[#D5DCE4] px-3 items-center justify-between text-[11px] text-[#475569] shrink-0">
-          <span>
-            {isAr
-              ? 'انقر على أي مربع في البطانية لاستبداله بالتشكيلة المحددة بالأعلى.'
-              : 'Click any square in the blanket to place the selected variant.'}
-          </span>
-          <span className="font-mono-num font-semibold text-[#1E293B]">
-            {granny.blanketCols * granny.blanketRows} {isAr ? 'مربع' : 'squares'} ·{' '}
-            {granny.roundsCount} {isAr ? 'أدوار' : 'rounds'}
-          </span>
-        </div>
+        {!zenMode && (
+          <div className="hidden md:flex h-9 bg-white/95 border-t border-[#D5DCE4] px-3 items-center justify-between text-[11px] text-[#475569] shrink-0">
+            <span>
+              {isAr
+                ? 'انقر على أي مربع في البطانية لاستبداله بالتشكيلة المحددة بالأعلى.'
+                : 'Click any square in the blanket to place the selected variant.'}
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono-num font-semibold text-[#1E293B]">
+                {granny.blanketCols * granny.blanketRows} {isAr ? 'مربع' : 'squares'} ·{' '}
+                {granny.roundsCount} {isAr ? 'أدوار' : 'rounds'}
+              </span>
+              <div className="flex items-center gap-1 border-s border-[#CBD5E1] ps-2">
+                <button
+                  onClick={() => setBlanketZoom((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))))}
+                  className="p-1 rounded hover:bg-[#F1F5F9] cursor-pointer"
+                  title="Zoom Out"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <span className="font-mono-num w-9 text-center">{Math.round(blanketZoom * 100)}%</span>
+                <button
+                  onClick={() => setBlanketZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
+                  className="p-1 rounded hover:bg-[#F1F5F9] cursor-pointer"
+                  title="Zoom In"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Mobile Thumb-Zone Action Bar for Granny Squares */}
-        <div
-          data-testid="mobile-granny-bar"
-          className="md:hidden bg-white border-t border-[#D5DCE4] px-2 py-1.5 flex items-center justify-between gap-1.5 shrink-0"
-        >
-          <button
-            onClick={() => setMobileColorDrawerOpen(true)}
-            className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] shrink-0 cursor-pointer"
+        {!zenMode && (
+          <div
+            data-testid="mobile-granny-bar"
+            className="md:hidden bg-white border-t border-[#D5DCE4] px-2 py-1.5 flex items-center justify-between gap-1.5 shrink-0"
           >
-            <span
-              className="w-5 h-5 rounded-full border border-black/25"
-              style={{ backgroundColor: activeColor }}
-            />
-            <span className="text-[11px] font-semibold text-[#1E293B]">
-              {isAr ? 'الخيوط' : 'Yarns'}
-            </span>
-          </button>
+            <button
+              onClick={() => setMobileColorDrawerOpen(true)}
+              className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] shrink-0 cursor-pointer"
+            >
+              <span
+                className="w-5 h-5 rounded-full border border-black/25"
+                style={{ backgroundColor: activeColor }}
+              />
+              <span className="text-[11px] font-semibold text-[#1E293B]">
+                {isAr ? 'الخيوط' : 'Yarns'}
+              </span>
+            </button>
 
-          <button
-            onClick={regenerateGrannyVariants}
-            className="flex-1 py-1.5 px-2 rounded-lg bg-[#2563EB] text-white text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{isAr ? 'ولّد تشكيلات' : 'Generate'}</span>
-          </button>
+            <button
+              onClick={regenerateGrannyVariants}
+              className="flex-1 py-1.5 px-2 rounded-lg bg-[#2563EB] text-white text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{isAr ? 'ولّد تشكيلات' : 'Generate'}</span>
+            </button>
 
-          <button
-            onClick={() => applyBlanketLayoutMode('smartRandom')}
-            className="p-2 rounded-lg border border-[#CBD5E1] bg-white text-[#334155] cursor-pointer"
-            title={isAr ? 'توزيع ذكي' : 'Smart Shuffle'}
-          >
-            <Shuffle className="w-4 h-4 text-[#2563EB]" />
-          </button>
+            <button
+              onClick={() => applyBlanketLayoutMode('smartRandom')}
+              className="p-2 rounded-lg border border-[#CBD5E1] bg-white text-[#334155] cursor-pointer"
+              title={isAr ? 'توزيع ذكي' : 'Smart Shuffle'}
+            >
+              <Shuffle className="w-4 h-4 text-[#2563EB]" />
+            </button>
 
-          <button
-            onClick={() => setMobileToolsDrawerOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1E293B] text-white text-[11px] font-semibold shrink-0 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>{isAr ? 'الأدوار' : 'Rounds'}</span>
-          </button>
-        </div>
+            <button
+              onClick={() => setMobileToolsDrawerOpen(true)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1E293B] text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>{isAr ? 'الأدوار' : 'Rounds'}</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

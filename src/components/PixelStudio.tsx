@@ -133,6 +133,8 @@ export const PixelStudio: React.FC = () => {
     mobileToolsDrawerOpen,
     setMobileToolsDrawerOpen,
     setMobileColorDrawerOpen,
+    desktopToolsOpen,
+    zenMode,
   } = useStudioStore();
 
   const isAr = lang === 'ar';
@@ -768,13 +770,15 @@ export const PixelStudio: React.FC = () => {
         />
       )}
 
-      {/* Left Tool Rail + Grid Properties (Bottom Sheet on Mobile, Sidebar on Desktop!) */}
+      {/* Left Tool Rail + Grid Properties (Bottom Sheet on Mobile, Collapsible Sidebar on Desktop!) */}
       <aside
         data-testid="pixel-tools-drawer"
         className={`${
           mobileToolsDrawerOpen
             ? 'fixed inset-x-0 bottom-0 z-50 max-h-[78dvh] rounded-t-2xl shadow-2xl flex w-full border-t'
-            : 'hidden md:flex w-56 border-e'
+            : desktopToolsOpen && !zenMode
+              ? 'hidden md:flex w-56 border-e'
+              : 'hidden'
         } bg-white border-[#D5DCE4] flex-col overflow-y-auto p-3 space-y-4 shrink-0`}
       >
         {mobileToolsDrawerOpen && (
@@ -803,7 +807,10 @@ export const PixelStudio: React.FC = () => {
                 <button
                   key={t.id}
                   data-testid={`tool-${t.id}`}
-                  onClick={() => setActiveTool(t.id)}
+                  onClick={() => {
+                    setActiveTool(t.id);
+                    if (mobileToolsDrawerOpen) setMobileToolsDrawerOpen(false);
+                  }}
                   title={isAr ? t.ar : t.en}
                   className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-md border text-[10px] font-medium transition-colors cursor-pointer ${
                     active
@@ -1346,141 +1353,167 @@ export const PixelStudio: React.FC = () => {
           </button>
         )}
 
-        {/* Bottom Floating Status, Stitch Breakdown & Zoom Bar */}
-        <div className="min-h-9 bg-white/95 border-t border-[#D5DCE4] px-3 py-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#475569] shrink-0">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="font-mono-num font-semibold text-[#1E293B]">
-              {width} × {height}
-            </span>
-            {hoverCell &&
-              hoverCell.x >= 0 &&
-              hoverCell.x < width &&
-              hoverCell.y >= 0 &&
-              hoverCell.y < height && (
-                <span className="text-[#2563EB] font-semibold font-mono-num">
-                  {isAr ? 'ع' : 'C'}:
-                  {settings.leftHanded ? hoverCell.x + 1 : width - hoverCell.x}{' '}
-                  {isAr ? 'س' : 'R'}:
-                  {settings.bottomUpNumbers ? height - hoverCell.y : hoverCell.y + 1}
-                </span>
-              )}
-            <div className="hidden md:flex items-center gap-1.5 border-s border-[#CBD5E1] ps-2.5">
-              {colorBreakdown.map(([hex, count]) => (
-                <button
-                  key={hex}
-                  onClick={() => setActiveColor(hex)}
-                  title={`${hex}: ${count}`}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#2563EB] cursor-pointer"
-                >
-                  <span
-                    className="w-2.5 h-2.5 rounded-xs border border-black/20"
-                    style={{ backgroundColor: hex }}
-                  />
-                  <span className="font-mono-num text-[10px]">{count}</span>
-                </button>
-              ))}
+        {/* Bottom Floating Status, Stitch Breakdown & Zoom Bar (hidden in Zen mode for pure canvas!) */}
+        {!zenMode && (
+          <div className="min-h-9 bg-white/95 border-t border-[#D5DCE4] px-3 py-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#475569] shrink-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="font-mono-num font-semibold text-[#1E293B]">
+                {width} × {height}
+              </span>
+              {hoverCell &&
+                hoverCell.x >= 0 &&
+                hoverCell.x < width &&
+                hoverCell.y >= 0 &&
+                hoverCell.y < height && (
+                  <span className="text-[#2563EB] font-semibold font-mono-num">
+                    {isAr ? 'ع' : 'C'}:
+                    {settings.leftHanded ? hoverCell.x + 1 : width - hoverCell.x}{' '}
+                    {isAr ? 'س' : 'R'}:
+                    {settings.bottomUpNumbers ? height - hoverCell.y : hoverCell.y + 1}
+                  </span>
+                )}
+              <div className="hidden md:flex items-center gap-1.5 border-s border-[#CBD5E1] ps-2.5">
+                {colorBreakdown.map(([hex, count]) => (
+                  <button
+                    key={hex}
+                    onClick={() => setActiveColor(hex)}
+                    title={`${hex}: ${count}`}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#2563EB] cursor-pointer"
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-xs border border-black/20"
+                      style={{ backgroundColor: hex }}
+                    />
+                    <span className="font-mono-num text-[10px]">{count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setZoom((z) => Math.max(8, z - 4))}
+                className="p-1 rounded hover:bg-[#F1F5F9] cursor-pointer"
+                title="Zoom Out"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <span className="w-12 text-center font-mono-num font-semibold">{Math.round((zoom / 22) * 100)}%</span>
+              <button
+                onClick={() => setZoom((z) => Math.min(48, z + 4))}
+                className="p-1 rounded hover:bg-[#F1F5F9] cursor-pointer"
+                title="Zoom In"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={fitCanvasToViewport}
+                className="p-1 rounded hover:bg-[#F1F5F9] cursor-pointer ms-1"
+                title={isAr ? 'ملاءمة الشاشة' : 'Fit to Screen'}
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
+        )}
 
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setZoom((z) => Math.max(8, z - 4))}
-              className="p-1 rounded hover:bg-[#F1F5F9] cursor-pointer"
-              title="Zoom Out"
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            <span className="w-12 text-center font-mono-num font-semibold">{Math.round((zoom / 22) * 100)}%</span>
-            <button
-              onClick={() => setZoom((z) => Math.min(48, z + 4))}
-              className="p-1 rounded hover:bg-[#F1F5F9] cursor-pointer"
-              title="Zoom In"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={fitCanvasToViewport}
-              className="p-1 rounded hover:bg-[#F1F5F9] cursor-pointer ms-1"
-              title={isAr ? 'ملاءمة الشاشة' : 'Fit to Screen'}
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
+        {/* Mobile Quick Color Dots + Thumb-Zone Quick Drawing Strip (hidden in Zen mode!) */}
+        {!zenMode && (
+          <div className="md:hidden bg-white border-t border-[#D5DCE4] shrink-0">
+            {/* 1-Tap Quick Palette Dots on Phone so you don't even have to open the Color Sheet! */}
+            <div className="px-2 pt-1.5 pb-1 flex items-center gap-1.5 overflow-x-auto border-b border-[#F1F5F9]">
+              {userPalette.slice(0, 10).map((c) => {
+                const isSelected = c.hex === activeColor;
+                return (
+                  <button
+                    key={c.id}
+                    onClick={() => setActiveColor(c.hex)}
+                    aria-label={c.nameAr || c.name}
+                    className={`w-6 h-6 rounded-full border shrink-0 transition-transform cursor-pointer ${
+                      isSelected
+                        ? 'ring-2 ring-[#2563EB] ring-offset-1 border-black/30 scale-110'
+                        : 'border-black/20'
+                    }`}
+                    style={{ backgroundColor: c.hex }}
+                  />
+                );
+              })}
+            </div>
 
-        {/* Mobile Thumb-Zone Quick Drawing Strip (One-handed Phone Ergonomics!) */}
-        <div
-          data-testid="mobile-pixel-bar"
-          className="md:hidden bg-white border-t border-[#D5DCE4] px-2 py-1.5 flex items-center justify-between gap-1 shrink-0"
-        >
-          {/* Active Color Pill -> Opens Colors Bottom Sheet */}
-          <button
-            data-testid="mobile-open-colors-btn"
-            onClick={() => setMobileColorDrawerOpen(true)}
-            className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] shrink-0 cursor-pointer"
-            title={isAr ? 'الألوان والخيوط' : 'Colors & Yarns'}
-          >
-            <span
-              className="w-5 h-5 rounded-full border border-black/25 shadow-2xs"
-              style={{ backgroundColor: activeColor }}
-            />
-            <span className="text-[11px] font-semibold text-[#1E293B]">
-              {isAr ? 'الألوان' : 'Color'}
-            </span>
-          </button>
+            <div
+              data-testid="mobile-pixel-bar"
+              className="px-2 py-1.5 flex items-center justify-between gap-1"
+            >
+              {/* Active Color Pill -> Opens Colors Bottom Sheet */}
+              <button
+                data-testid="mobile-open-colors-btn"
+                onClick={() => setMobileColorDrawerOpen(true)}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] shrink-0 cursor-pointer"
+                title={isAr ? 'الألوان والخيوط' : 'Colors & Yarns'}
+              >
+                <span
+                  className="w-5 h-5 rounded-full border border-black/25 shadow-2xs"
+                  style={{ backgroundColor: activeColor }}
+                />
+                <span className="text-[11px] font-semibold text-[#1E293B]">
+                  {isAr ? 'الألوان' : 'Color'}
+                </span>
+              </button>
 
-          {/* Core Quick Drawing Tools (with Hand/Pan right beside Pencil!) */}
-          <div className="flex items-center gap-1 overflow-x-auto">
-            {[
-              { id: 'pencil' as PixelTool, icon: <Pencil className="w-4 h-4" />, label: isAr ? 'قلم' : 'Pen' },
-              { id: 'pan' as PixelTool, icon: <Hand className="w-4 h-4" />, label: isAr ? 'تصفح وتقريب' : 'Pan & Zoom' },
-              { id: 'eraser' as PixelTool, icon: <Eraser className="w-4 h-4" />, label: isAr ? 'مسح' : 'Erase' },
-              { id: 'softBrush' as PixelTool, icon: <Sparkles className="w-4 h-4" />, label: isAr ? 'فرشاة' : 'Soft', pink: true },
-              { id: 'fill' as PixelTool, icon: <PaintBucket className="w-4 h-4" />, label: isAr ? 'تعبئة' : 'Fill' },
-            ].map((qt) => {
-              const active = activeTool === qt.id;
-              return (
+              {/* Core Quick Drawing Tools (with Hand/Pan right beside Pencil!) */}
+              <div className="flex items-center gap-1 overflow-x-auto">
+                {[
+                  { id: 'pencil' as PixelTool, icon: <Pencil className="w-4 h-4" />, label: isAr ? 'قلم' : 'Pen' },
+                  { id: 'pan' as PixelTool, icon: <Hand className="w-4 h-4" />, label: isAr ? 'تصفح وتقريب' : 'Pan & Zoom' },
+                  { id: 'eraser' as PixelTool, icon: <Eraser className="w-4 h-4" />, label: isAr ? 'مسح' : 'Erase' },
+                  { id: 'softBrush' as PixelTool, icon: <Sparkles className="w-4 h-4" />, label: isAr ? 'فرشاة' : 'Soft', pink: true },
+                  { id: 'fill' as PixelTool, icon: <PaintBucket className="w-4 h-4" />, label: isAr ? 'تعبئة' : 'Fill' },
+                ].map((qt) => {
+                  const active = activeTool === qt.id;
+                  return (
+                    <button
+                      key={qt.id}
+                      data-testid={`mobile-tool-${qt.id}`}
+                      onClick={() => setActiveTool(qt.id)}
+                      className={`p-2 rounded-lg border flex items-center justify-center cursor-pointer ${
+                        active
+                          ? qt.pink
+                            ? 'bg-[#FDF2F8] border-[#EC4899] text-[#BE185D]'
+                            : 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]'
+                          : 'bg-white border-[#E2E8F0] text-[#334155]'
+                      }`}
+                      title={qt.label}
+                    >
+                      {qt.icon}
+                    </button>
+                  );
+                })}
+
                 <button
-                  key={qt.id}
-                  data-testid={`mobile-tool-${qt.id}`}
-                  onClick={() => setActiveTool(qt.id)}
+                  onClick={() => updateGridSettings({ mirrorX: !settings.mirrorX })}
                   className={`p-2 rounded-lg border flex items-center justify-center cursor-pointer ${
-                    active
-                      ? qt.pink
-                        ? 'bg-[#FDF2F8] border-[#EC4899] text-[#BE185D]'
-                        : 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]'
+                    settings.mirrorX
+                      ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]'
                       : 'bg-white border-[#E2E8F0] text-[#334155]'
                   }`}
-                  title={qt.label}
+                  title={isAr ? 'تماثل أفقي' : 'Mirror X'}
                 >
-                  {qt.icon}
+                  <FlipHorizontal2 className="w-4 h-4" />
                 </button>
-              );
-            })}
+              </div>
 
-            <button
-              onClick={() => updateGridSettings({ mirrorX: !settings.mirrorX })}
-              className={`p-2 rounded-lg border flex items-center justify-center cursor-pointer ${
-                settings.mirrorX
-                  ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]'
-                  : 'bg-white border-[#E2E8F0] text-[#334155]'
-              }`}
-              title={isAr ? 'تماثل أفقي' : 'Mirror X'}
-            >
-              <FlipHorizontal2 className="w-4 h-4" />
-            </button>
+              {/* All Tools & Settings Bottom Sheet Trigger */}
+              <button
+                data-testid="mobile-open-tools-btn"
+                onClick={() => setMobileToolsDrawerOpen(true)}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1E293B] text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>{isAr ? 'الأدوات' : 'Tools'}</span>
+              </button>
+            </div>
           </div>
-
-          {/* All Tools & Settings Bottom Sheet Trigger */}
-          <button
-            data-testid="mobile-open-tools-btn"
-            onClick={() => setMobileToolsDrawerOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1E293B] text-white text-[11px] font-semibold shrink-0 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>{isAr ? 'الأدوات' : 'Tools'}</span>
-          </button>
-        </div>
+        )}
       </div>
     </div>
   );
