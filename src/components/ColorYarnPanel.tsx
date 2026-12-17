@@ -795,6 +795,7 @@ export const ColorYarnPanel: React.FC = () => {
                   <span className="font-mono-num font-semibold text-[#2563EB]">{imgMaxColors}</span>
                 </div>
                 <input
+                  dir="ltr"
                   type="range"
                   min={2}
                   max={24}

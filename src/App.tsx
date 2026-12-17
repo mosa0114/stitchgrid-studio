@@ -9,6 +9,7 @@ import { CrochetChartStudio } from './components/CrochetChartStudio';
 import { LiveTrackerStudio } from './components/LiveTrackerStudio';
 import { NewProjectModal } from './components/NewProjectModal';
 import { DatabaseProjectsModal } from './components/DatabaseProjectsModal';
+import { ComplianceModal } from './components/ComplianceModal';
 
 export const App: React.FC = () => {
   const {
@@ -95,6 +96,7 @@ export const App: React.FC = () => {
       <MobileBottomNav />
       <NewProjectModal />
       <DatabaseProjectsModal />
+      <ComplianceModal />
     </div>
   );
 };

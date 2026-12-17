@@ -50,3 +50,20 @@
     radial-gradient(#C2CDD9 0.85px, transparent 0.85px);
   background-size: 16px 16px;
 }
+
+/* WCAG 2.1 AA Keyboard Focus Visibility & Reduced Motion Compliance */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

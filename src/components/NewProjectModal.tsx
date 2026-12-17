@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, FilePlus2, Grid3X3, LayoutGrid, Compass } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
 import { StudioMode } from '../types/studio';
@@ -26,6 +26,15 @@ export const NewProjectModal: React.FC = () => {
   const [blanketRows, setBlanketRows] = useState(3);
   const [grannyRounds, setGrannyRounds] = useState(5);
 
+  useEffect(() => {
+    if (!newFileModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNewFileModalOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [newFileModalOpen, setNewFileModalOpen]);
+
   if (!newFileModalOpen) return null;
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -46,6 +55,9 @@ export const NewProjectModal: React.FC = () => {
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isAr ? 'إنشاء ملف جديد' : 'New Blank File'}
       data-testid="new-file-modal"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3"
       onClick={() => setNewFileModalOpen(false)}

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   Database,
@@ -34,6 +34,15 @@ export const DatabaseProjectsModal: React.FC = () => {
   const isAr = lang === 'ar';
   const backupInputRef = useRef<HTMLInputElement>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!dbModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDbModalOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dbModalOpen, setDbModalOpen]);
 
   if (!dbModalOpen) return null;
 
@@ -73,6 +82,9 @@ export const DatabaseProjectsModal: React.FC = () => {
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isAr ? 'مشاريعي وقاعدة البيانات المحلية' : 'Projects and Local Database'}
       data-testid="database-modal"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3"
       onClick={() => setDbModalOpen(false)}

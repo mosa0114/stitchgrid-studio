@@ -7,6 +7,12 @@ import {
   StudioMode,
   UniversalColor,
 } from '../types/studio';
+import {
+  safeText,
+  sanitizeGrannyProject,
+  sanitizeHex,
+  sanitizePixelGrid,
+} from '../utils/validators';
 
 export interface SavedStudioProject {
   id?: number;
@@ -202,35 +208,53 @@ export async function exportFullDatabaseJSON(): Promise<string> {
 }
 
 export async function importFullDatabaseJSON(jsonStr: string): Promise<number> {
+  if (typeof jsonStr !== 'string' || jsonStr.length > 25 * 1024 * 1024) return 0;
   try {
-    const parsed = JSON.parse(jsonStr);
-    const list: SavedStudioProject[] = Array.isArray(parsed.projects) ? parsed.projects : [];
+    const parsed = JSON.parse(jsonStr, (k, v) =>
+      k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v
+    );
+    const list: SavedStudioProject[] = Array.isArray(parsed?.projects) ? parsed.projects.slice(0, 200) : [];
     let importedCount = 0;
     for (const p of list) {
-      if (!p.projectKey || !p.pixelGrid) continue;
+      const cleanGrid = sanitizePixelGrid(p?.pixelGrid);
+      const cleanGranny = sanitizeGrannyProject(p?.granny);
+      if (!p?.projectKey || !cleanGrid) continue;
       await saveProjectToDb({
-        projectKey: p.projectKey,
-        title: p.title || 'مشروع مستورد',
-        createdAt: p.createdAt || Date.now(),
-        updatedAt: p.updatedAt || Date.now(),
-        thumbnailDataUrl: p.thumbnailDataUrl,
-        userPalette: p.userPalette || [],
-        pixelGrid: p.pixelGrid,
-        granny: p.granny,
+        projectKey: safeText(p.projectKey, 80, `imp_${Date.now()}_${importedCount}`),
+        title: safeText(p.title, 100, 'مشروع مستورد'),
+        createdAt: Number.isFinite(p.createdAt) ? p.createdAt : Date.now(),
+        updatedAt: Number.isFinite(p.updatedAt) ? p.updatedAt : Date.now(),
+        thumbnailDataUrl:
+          typeof p.thumbnailDataUrl === 'string' && p.thumbnailDataUrl.startsWith('data:image/png;base64,')
+            ? p.thumbnailDataUrl
+            : undefined,
+        userPalette: Array.isArray(p.userPalette) ? p.userPalette.slice(0, 128) : [],
+        pixelGrid: cleanGrid,
+        granny: cleanGranny || p.granny,
         symbolsChart: p.symbolsChart,
         tracker: p.tracker,
       });
       importedCount++;
     }
-    if (Array.isArray(parsed.yarnStash)) {
-      for (const y of parsed.yarnStash) {
-        if (y.hex) {
+    if (Array.isArray(parsed?.yarnStash)) {
+      for (const y of parsed.yarnStash.slice(0, 500)) {
+        if (y?.hex) {
+          const cleanHex = sanitizeHex(y.hex);
           await studioDb.yarnStash
             .where('hex')
-            .equals(y.hex)
+            .equals(cleanHex)
             .first()
             .then((ex) => {
-              if (!ex) return studioDb.yarnStash.add({ ...y, id: undefined });
+              if (!ex) {
+                return studioDb.yarnStash.add({
+                  hex: cleanHex,
+                  name: safeText(y.name, 80, cleanHex),
+                  nameAr: safeText(y.nameAr, 80) || undefined,
+                  brand: safeText(y.brand, 60, 'Custom'),
+                  code: safeText(y.code, 30, cleanHex.slice(1)),
+                  addedAt: Number.isFinite(y.addedAt) ? y.addedAt : Date.now(),
+                });
+              }
             })
             .catch(() => {});
         }

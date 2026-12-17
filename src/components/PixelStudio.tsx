@@ -843,6 +843,7 @@ export const PixelStudio: React.FC = () => {
               <span className="font-mono-num">{softBrushSize.toFixed(1)}</span>
             </div>
             <input
+              dir="ltr"
               type="range"
               min={0.6}
               max={6}
@@ -857,6 +858,7 @@ export const PixelStudio: React.FC = () => {
               <span className="font-mono-num">{Math.round(softBrushOpacity * 100)}%</span>
             </div>
             <input
+              dir="ltr"
               type="range"
               min={0.1}
               max={1}
@@ -871,6 +873,7 @@ export const PixelStudio: React.FC = () => {
               <span className="font-mono-num">{softBrushBlur}px</span>
             </div>
             <input
+              dir="ltr"
               type="range"
               min={0}
               max={12}
@@ -1172,6 +1175,7 @@ export const PixelStudio: React.FC = () => {
                 <span className="font-mono-num">{Math.round(referenceOverlay.opacity * 100)}%</span>
               </div>
               <input
+                dir="ltr"
                 type="range"
                 min={0.1}
                 max={0.85}

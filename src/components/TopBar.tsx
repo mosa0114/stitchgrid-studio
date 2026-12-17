@@ -14,10 +14,10 @@ import {
   FileCode2,
   FolderDown,
   ChevronDown,
-  FolderOpen,
   FilePlus2,
   Database,
   Palette,
+  ShieldCheck,
 } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
 import { StudioMode } from '../types/studio';
@@ -44,6 +44,7 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
     savedProjects,
     setNewFileModalOpen,
     setDbModalOpen,
+    setComplianceModalOpen,
     mobileColorDrawerOpen,
     setMobileColorDrawerOpen,
     pixelGrid,
@@ -298,9 +299,21 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
           onChange={handleImportJSON}
         />
 
+        {/* Compliance / Privacy / Open-Source Licenses Button */}
+        <button
+          data-testid="open-compliance-btn"
+          aria-label={isAr ? 'الخصوصية والتراخيص المفتوحة' : 'Privacy and Open-Source Licenses'}
+          onClick={() => setComplianceModalOpen(true)}
+          className="hidden sm:flex p-1.5 rounded-md border border-[#D5DCE4] bg-white hover:bg-[#F3F6FA] text-[#475569] hover:text-[#0F766E] cursor-pointer"
+          title={isAr ? 'الخصوصية، المعايير، والتراخيص المفتوحة' : 'Privacy, Standards & Licenses'}
+        >
+          <ShieldCheck className="w-4 h-4" />
+        </button>
+
         {/* Language Toggle */}
         <button
           data-testid="lang-toggle-btn"
+          aria-label={isAr ? 'تبديل اللغة إلى الإنجليزية' : 'Switch language to Arabic'}
           onClick={() => setLang(isAr ? 'en' : 'ar')}
           className="flex items-center gap-1 px-2 py-1.5 rounded-md border border-[#D5DCE4] bg-white hover:bg-[#F3F6FA] text-xs font-medium text-[#334155] cursor-pointer"
           title="Switch Language"

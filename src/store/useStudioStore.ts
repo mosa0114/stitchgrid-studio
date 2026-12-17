@@ -36,6 +36,7 @@ import {
 import { pickSymbolForIndex } from '../data/craftPalettes';
 import { generateBlanketLayout, generateGrannyVariants } from '../utils/grannyEngine';
 import { normalizeHex } from '../utils/colorEngine';
+import { parseAndSanitizeProjectJSON } from '../utils/validators';
 import {
   deleteProjectFromDb,
   getAppMeta,
@@ -85,6 +86,7 @@ interface StudioStore {
   mobileToolsDrawerOpen: boolean;
   newFileModalOpen: boolean;
   dbModalOpen: boolean;
+  complianceModalOpen: boolean;
 
   // Color & Tools
   activeColor: string;
@@ -120,6 +122,7 @@ interface StudioStore {
   setMobileToolsDrawerOpen: (open: boolean) => void;
   setNewFileModalOpen: (open: boolean) => void;
   setDbModalOpen: (open: boolean) => void;
+  setComplianceModalOpen: (open: boolean) => void;
   hydrateFromDatabase: () => Promise<void>;
   refreshSavedProjects: () => Promise<void>;
   saveCurrentProject: () => Promise<void>;
@@ -224,6 +227,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   mobileToolsDrawerOpen: false,
   newFileModalOpen: false,
   dbModalOpen: false,
+  complianceModalOpen: false,
 
   activeColor: '#2C2C2E',
   userPalette: createInitialUserPalette(),
@@ -263,6 +267,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
     set({ mobileToolsDrawerOpen, ...(mobileToolsDrawerOpen ? { mobileColorDrawerOpen: false } : {}) }),
   setNewFileModalOpen: (newFileModalOpen) => set({ newFileModalOpen }),
   setDbModalOpen: (dbModalOpen) => set({ dbModalOpen }),
+  setComplianceModalOpen: (complianceModalOpen) => set({ complianceModalOpen }),
 
   hydrateFromDatabase: async () => {
     try {
@@ -1348,19 +1353,17 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   },
 
   importProjectJSON: (jsonStr) => {
-    try {
-      const data = JSON.parse(jsonStr);
-      if (!data.pixelGrid && !data.granny) return false;
-      set((s) => ({
-        projectTitle: data.projectTitle || s.projectTitle,
-        userPalette: data.userPalette || s.userPalette,
-        pixelGrid: data.pixelGrid || s.pixelGrid,
-        granny: data.granny || s.granny,
-        symbolsChart: data.symbolsChart || s.symbolsChart,
-      }));
-      return true;
-    } catch {
-      return false;
-    }
+    const clean = parseAndSanitizeProjectJSON(jsonStr);
+    if (!clean) return false;
+    set((s) => ({
+      projectTitle: clean.projectTitle || s.projectTitle,
+      userPalette: clean.userPalette || s.userPalette,
+      pixelGrid: clean.pixelGrid || s.pixelGrid,
+      granny: clean.granny || s.granny,
+      symbolsChart: clean.symbolsChart || s.symbolsChart,
+      undoStack: [],
+      redoStack: [],
+    }));
+    return true;
   },
 }));

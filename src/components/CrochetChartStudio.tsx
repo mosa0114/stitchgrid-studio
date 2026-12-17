@@ -437,9 +437,10 @@ export const CrochetChartStudio: React.FC<CrochetChartStudioProps> = ({ svgRef }
             <div className="text-[11px] font-semibold text-[#1E3A8A]">
               {isAr ? 'تعديل الرمز المحدد (الأسهم للتحريك)' : 'Selected Stitch (Arrows to Nudge)'}
             </div>
-            <div className="flex items-center gap-2 text-[11px]">
+            <div className="flex items-center gap-2 text-[11px]" dir="ltr">
               <RotateCw className="w-3.5 h-3.5 text-[#2563EB]" />
               <input
+                dir="ltr"
                 type="range"
                 min={0}
                 max={360}
