@@ -30,6 +30,9 @@ import {
   ArrowRight,
   SlidersHorizontal,
   Hand,
+  BoxSelect,
+  Copy,
+  ClipboardPaste,
 } from 'lucide-react';
 import { getStroke } from 'perfect-freehand';
 import { useStudioStore } from '../store/useStudioStore';
@@ -160,6 +163,13 @@ export const PixelStudio: React.FC = () => {
   const [isDrawing, setIsDrawing] = useState(false);
   const [shapeStart, setShapeStart] = useState<{ x: number; y: number } | null>(null);
   const [shapePreview, setShapePreview] = useState<[number, number][]>([]);
+  const [selectionBox, setSelectionBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const [clipboardRegion, setClipboardRegion] = useState<{
+    w: number;
+    h: number;
+    cells: (string | null)[];
+  } | null>(null);
+  const [pasteMode, setPasteMode] = useState(false);
   const [activeSoftPoints, setActiveSoftPoints] = useState<SoftStrokePoint[]>([]);
   const lastPixelRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -169,6 +179,8 @@ export const PixelStudio: React.FC = () => {
   useEffect(() => {
     setDraftW(pixelGrid.width);
     setDraftH(pixelGrid.height);
+    setSelectionBox(null);
+    setPasteMode(false);
   }, [pixelGrid.width, pixelGrid.height]);
 
   const { width, height, cells, backgroundColor, settings, softStrokes, referenceOverlay } = pixelGrid;
@@ -221,6 +233,7 @@ export const PixelStudio: React.FC = () => {
       const k = e.key.toLowerCase();
       if (k === 'b') setActiveTool('pencil');
       else if (k === 'h') setActiveTool('pan');
+      else if (k === 'v') setActiveTool('select');
       else if (k === 'e') setActiveTool('eraser');
       else if (k === 'g') setActiveTool('fill');
       else if (k === 'i') setActiveTool('eyedropper');
@@ -545,7 +558,33 @@ export const PixelStudio: React.FC = () => {
       }
     }
 
-    // 5. Hover Cell Outline
+    // 5. Selection Box Dashed Highlight (Select / Copy / Paste Region!)
+    if (selectionBox) {
+      const minX = Math.max(0, Math.min(selectionBox.x0, selectionBox.x1));
+      const maxX = Math.min(width - 1, Math.max(selectionBox.x0, selectionBox.x1));
+      const minY = Math.max(0, Math.min(selectionBox.y0, selectionBox.y1));
+      const maxY = Math.min(height - 1, Math.max(selectionBox.y0, selectionBox.y1));
+      ctx.save();
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.14)';
+      ctx.fillRect(
+        margin + minX * cellW,
+        margin + minY * cellH,
+        (maxX - minX + 1) * cellW,
+        (maxY - minY + 1) * cellH
+      );
+      ctx.strokeStyle = '#2563EB';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 3]);
+      ctx.strokeRect(
+        margin + minX * cellW + 1,
+        margin + minY * cellH + 1,
+        (maxX - minX + 1) * cellW - 2,
+        (maxY - minY + 1) * cellH - 2
+      );
+      ctx.restore();
+    }
+
+    // 6. Hover Cell Outline (or Paste Region Footprint!)
     if (
       hoverCell &&
       hoverCell.x >= 0 &&
@@ -556,14 +595,28 @@ export const PixelStudio: React.FC = () => {
       activeTool !== 'softEraser' &&
       activeTool !== 'pan'
     ) {
-      ctx.strokeStyle = '#2563EB';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(
-        margin + hoverCell.x * cellW + 1,
-        margin + hoverCell.y * cellH + 1,
-        cellW - 2,
-        cellH - 2
-      );
+      if (pasteMode && clipboardRegion) {
+        ctx.save();
+        ctx.strokeStyle = '#0F766E';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 2]);
+        ctx.strokeRect(
+          margin + hoverCell.x * cellW + 1,
+          margin + hoverCell.y * cellH + 1,
+          clipboardRegion.w * cellW - 2,
+          clipboardRegion.h * cellH - 2
+        );
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = '#2563EB';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(
+          margin + hoverCell.x * cellW + 1,
+          margin + hoverCell.y * cellH + 1,
+          cellW - 2,
+          cellH - 2
+        );
+      }
     }
 
     ctx.restore();
@@ -590,6 +643,9 @@ export const PixelStudio: React.FC = () => {
     softBrushZOrder,
     referenceOverlay,
     refImgLoadedVersion,
+    selectionBox,
+    pasteMode,
+    clipboardRegion,
   ]);
 
   // Render Live 1:1 Mini-Preview (Actual Look without Grid Lines — like Aseprite / Stitch Fiddle!)
@@ -648,6 +704,30 @@ export const PixelStudio: React.FC = () => {
 
     e.currentTarget.setPointerCapture(e.pointerId);
     const { gx, gy, cx, cy } = getGridCoords(e);
+
+    // Paste copied region on click!
+    if (pasteMode && clipboardRegion) {
+      pushUndoSnapshot();
+      const updates: { x: number; y: number; color: string | null }[] = [];
+      for (let ry = 0; ry < clipboardRegion.h; ry++) {
+        for (let rx = 0; rx < clipboardRegion.w; rx++) {
+          updates.push({
+            x: cx + rx,
+            y: cy + ry,
+            color: clipboardRegion.cells[ry * clipboardRegion.w + rx],
+          });
+        }
+      }
+      paintCells(updates);
+      setPasteMode(false);
+      return;
+    }
+
+    if (activeTool === 'select') {
+      setIsDrawing(true);
+      setSelectionBox({ x0: cx, y0: cy, x1: cx, y1: cy });
+      return;
+    }
 
     if (activeTool === 'eyedropper') {
       if (cx >= 0 && cx < width && cy >= 0 && cy < height) {
@@ -715,6 +795,11 @@ export const PixelStudio: React.FC = () => {
     const { gx, gy, cx, cy } = getGridCoords(e);
     setHoverCell({ x: cx, y: cy });
     if (!isDrawing) return;
+
+    if (activeTool === 'select' && selectionBox) {
+      setSelectionBox({ ...selectionBox, x1: cx, y1: cy });
+      return;
+    }
 
     if (activeTool === 'softBrush') {
       setActiveSoftPoints((prev) => [...prev, { x: gx, y: gy, pressure: e.pressure || 0.7 }]);
@@ -784,9 +869,28 @@ export const PixelStudio: React.FC = () => {
     lastPixelRef.current = null;
   };
 
+  const copySelectionToClipboard = () => {
+    if (!selectionBox) return;
+    const minX = Math.max(0, Math.min(selectionBox.x0, selectionBox.x1));
+    const maxX = Math.min(width - 1, Math.max(selectionBox.x0, selectionBox.x1));
+    const minY = Math.max(0, Math.min(selectionBox.y0, selectionBox.y1));
+    const maxY = Math.min(height - 1, Math.max(selectionBox.y0, selectionBox.y1));
+    const rw = maxX - minX + 1;
+    const rh = maxY - minY + 1;
+    const copied: (string | null)[] = [];
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        copied.push(cells[y * width + x] || backgroundColor);
+      }
+    }
+    setClipboardRegion({ w: rw, h: rh, cells: copied });
+    setPasteMode(true);
+  };
+
   const tools: { id: PixelTool; ar: string; en: string; icon: React.ReactNode; highlight?: boolean }[] = [
     { id: 'pencil', ar: 'قلم بكسل', en: 'Pixel Pen', icon: <Pencil className="w-4 h-4" /> },
     { id: 'pan', ar: 'تصفح وتقريب', en: 'Pan & Zoom', icon: <Hand className="w-4 h-4" /> },
+    { id: 'select', ar: 'تحديد ونسخ', en: 'Select & Copy', icon: <BoxSelect className="w-4 h-4" /> },
     { id: 'eraser', ar: 'ممحاة', en: 'Eraser', icon: <Eraser className="w-4 h-4" /> },
     { id: 'fill', ar: 'تعبئة', en: 'Fill Bucket', icon: <PaintBucket className="w-4 h-4" /> },
     { id: 'replaceColor', ar: 'استبدال لون', en: 'Swap Color', icon: <Replace className="w-4 h-4" /> },
@@ -1316,6 +1420,41 @@ export const PixelStudio: React.FC = () => {
 
       {/* Main Drafting Canvas Area */}
       <div className="flex-1 flex flex-col min-w-0 relative drafting-surface">
+        {/* Floating Copy / Paste Bar when Selection or Paste Mode is active */}
+        {activeTool !== 'pan' && (selectionBox || pasteMode) && (
+          <div
+            data-testid="selection-action-bar"
+            className="absolute top-2.5 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 z-20 bg-[#1E293B]/95 text-white px-3 py-1.5 rounded-full shadow-lg flex items-center gap-2 text-[11px] whitespace-nowrap"
+          >
+            {selectionBox && (
+              <button
+                data-testid="copy-selection-btn"
+                onClick={copySelectionToClipboard}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] font-semibold cursor-pointer"
+              >
+                <Copy className="w-3 h-3" />
+                <span>{isAr ? 'نسخ التحديد للصق' : 'Copy Selection'}</span>
+              </button>
+            )}
+            {pasteMode && clipboardRegion && (
+              <span className="flex items-center gap-1 text-[#5EEAD4] font-semibold">
+                <ClipboardPaste className="w-3.5 h-3.5" />
+                <span>{isAr ? 'انقر بالمكان المطلوب للصق!' : 'Click target cell to paste!'}</span>
+              </span>
+            )}
+            <button
+              onClick={() => {
+                setSelectionBox(null);
+                setPasteMode(false);
+              }}
+              className="p-1 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
+              aria-label="Clear selection"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+
         {/* Floating Safe Pan & Zoom Bar when Hand tool is active (zero accidental edits!) */}
         {activeTool === 'pan' && (
           <div

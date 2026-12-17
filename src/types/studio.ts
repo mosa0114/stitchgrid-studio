@@ -30,6 +30,7 @@ export interface UniversalColor {
 export type PixelTool =
   | 'pencil'
   | 'pan'
+  | 'select'
   | 'eraser'
   | 'fill'
   | 'replaceColor'

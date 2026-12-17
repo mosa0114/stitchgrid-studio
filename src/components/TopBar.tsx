@@ -30,6 +30,7 @@ import {
   downloadGrannyPNG,
   downloadPixelPDF,
   downloadPixelPNG,
+  downloadSocialPatternCardPNG,
   downloadSVGElement,
 } from '../utils/patternExporter';
 
@@ -287,6 +288,17 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
                 >
                   <FileImage className="w-4 h-4 text-[#EC4899]" />
                   <span>{isAr ? 'تصدير رسمة صافية PNG (بلا شبكة)' : 'Export Clean Art PNG (No Grid)'}</span>
+                </button>
+                <button
+                  data-testid="export-social-card-btn"
+                  onClick={() => {
+                    downloadSocialPatternCardPNG(pixelGrid, userPalette, projectTitle, lang);
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#F3F6FA] cursor-pointer"
+                >
+                  <FileImage className="w-4 h-4 text-[#D97706]" />
+                  <span>{isAr ? 'تصدير بطاقة عرض سوشيال ميديا PNG' : 'Export Social Pattern Card PNG'}</span>
                 </button>
                 <button
                   onClick={() => {

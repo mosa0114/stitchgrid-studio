@@ -26,7 +26,10 @@ export const App: React.FC = () => {
     zenMode,
     toggleZenMode,
     setZenMode,
+    mobileColorDrawerOpen,
     setMobileColorDrawerOpen,
+    mobileToolsDrawerOpen,
+    setMobileToolsDrawerOpen,
     pixelGrid,
     granny,
     symbolsChart,
@@ -103,9 +106,19 @@ export const App: React.FC = () => {
         toggleZenMode();
         return;
       }
-      if (e.key === 'Escape' && zenMode) {
-        setZenMode(false);
-        return;
+      if (e.key === 'Escape') {
+        if (mobileColorDrawerOpen) {
+          setMobileColorDrawerOpen(false);
+          return;
+        }
+        if (mobileToolsDrawerOpen) {
+          setMobileToolsDrawerOpen(false);
+          return;
+        }
+        if (zenMode) {
+          setZenMode(false);
+          return;
+        }
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -118,7 +131,17 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo, toggleZenMode, zenMode, setZenMode]);
+  }, [
+    undo,
+    redo,
+    toggleZenMode,
+    zenMode,
+    setZenMode,
+    mobileColorDrawerOpen,
+    setMobileColorDrawerOpen,
+    mobileToolsDrawerOpen,
+    setMobileToolsDrawerOpen,
+  ]);
 
   const isAr = lang === 'ar';
 

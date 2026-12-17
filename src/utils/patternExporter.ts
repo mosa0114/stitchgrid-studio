@@ -353,6 +353,97 @@ export function downloadPixelPNG(
   link.click();
 }
 
+/**
+ * Generates an Instagram/Pinterest-ready 1080x1350 Pattern Showcase Card PNG
+ * combining the crisp artwork + real craft yarn palette swatches & codes!
+ */
+export function downloadSocialPatternCardPNG(
+  grid: PixelGridState,
+  palette: UniversalColor[],
+  title = 'StitchGrid Studio',
+  lang: Language = 'ar'
+) {
+  const W = 1080;
+  const H = 1350;
+  const card = document.createElement('canvas');
+  card.width = W;
+  card.height = H;
+  const ctx = card.getContext('2d')!;
+
+  // Clean atelier card backdrop
+  ctx.fillStyle = '#F4F7FA';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 3;
+  ctx.fillRect(42, 42, W - 84, H - 84);
+  ctx.strokeRect(42, 42, W - 84, H - 84);
+
+  // Header
+  ctx.direction = lang === 'ar' ? 'rtl' : 'ltr';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#1E293B';
+  ctx.font = '700 40px "IBM Plex Sans Arabic", sans-serif';
+  ctx.fillText(title, W / 2, 118);
+
+  ctx.fillStyle = '#52637A';
+  ctx.font = '500 22px "IBM Plex Mono", "IBM Plex Sans Arabic", sans-serif';
+  ctx.fillText(`${grid.width} × ${grid.height} · StitchGrid Studio`, W / 2, 158);
+
+  // Center Chart Preview
+  const chartCanvas = exportPixelGridToCanvas(grid, palette, 28);
+  const maxChartW = W - 160;
+  const maxChartH = 820;
+  const ratio = Math.min(maxChartW / chartCanvas.width, maxChartH / chartCanvas.height);
+  const dw = chartCanvas.width * ratio;
+  const dh = chartCanvas.height * ratio;
+  ctx.drawImage(chartCanvas, (W - dw) / 2, 195 + (maxChartH - dh) / 2, dw, dh);
+
+  // Palette Swatches Bar at Bottom
+  const counts = new Map<string, number>();
+  for (const c of grid.cells) {
+    const hex = (c || grid.backgroundColor).toUpperCase();
+    counts.set(hex, (counts.get(hex) || 0) + 1);
+  }
+  const topColors = Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6);
+
+  const chipW = Math.min(148, Math.floor((W - 160) / Math.max(1, topColors.length)) - 12);
+  const totalStripW = topColors.length * chipW + (topColors.length - 1) * 12;
+  const startX = (W - totalStripW) / 2;
+
+  topColors.forEach(([hex, cnt], idx) => {
+    const cx = startX + idx * (chipW + 12);
+    const cy = 1070;
+    ctx.fillStyle = hex;
+    ctx.fillRect(cx, cy, chipW, 74);
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx, cy, chipW, 74);
+
+    ctx.fillStyle = '#1E293B';
+    ctx.font = '600 18px "IBM Plex Mono", monospace';
+    ctx.fillText(hex, cx + chipW / 2, cy + 104);
+    ctx.fillStyle = '#64748B';
+    ctx.font = '500 16px "IBM Plex Sans Arabic", sans-serif';
+    ctx.fillText(`${cnt} ${lang === 'ar' ? 'غرزة' : 'sts'}`, cx + chipW / 2, cy + 130);
+  });
+
+  ctx.fillStyle = '#2563EB';
+  ctx.font = '600 20px "IBM Plex Sans Arabic", sans-serif';
+  ctx.fillText(
+    lang === 'ar' ? 'صُمّم عبر منصة غرزة وبكسل — StitchGrid Studio' : 'Designed with StitchGrid Studio',
+    W / 2,
+    H - 72
+  );
+
+  const link = document.createElement('a');
+  link.download = 'stitchgrid-social-card.png';
+  link.href = card.toDataURL('image/png');
+  link.click();
+}
+
 export async function downloadPixelPDF(
   grid: PixelGridState,
   palette: UniversalColor[],

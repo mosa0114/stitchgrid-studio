@@ -287,12 +287,13 @@ export const GrannyStudio: React.FC<GrannyStudioProps> = ({ svgRef }) => {
 
                     <div className="flex items-center gap-1.5">
                       <button
+                        dir="ltr"
                         onClick={() => setGrannyRoundColor(activeVariant.id, rIdx, activeColor)}
                         title={isAr ? 'تطبيق اللون النشط' : 'Paint with Active Color'}
-                        className="w-12 h-5 rounded border border-black/20 text-[9px] font-mono-num cursor-pointer"
+                        className="px-1.5 min-w-[60px] h-5 rounded border border-black/20 text-[9px] font-mono-num font-semibold cursor-pointer"
                         style={{ backgroundColor: hex, color: getContrastingInk(hex) }}
                       >
-                        {hex.slice(1, 5)}
+                        {hex.toUpperCase()}
                       </button>
 
                       <button
