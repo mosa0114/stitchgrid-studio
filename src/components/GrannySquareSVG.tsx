@@ -77,19 +77,31 @@ export const GrannySquareSVG: React.FC<GrannySquareSVGProps> = ({
   const renderRealistic = () => {
     const els: React.ReactNode[] = [];
 
-    // Subtle dark backing underneath clusters so crochet eyelet gaps show depth (just like Photo 2!)
-    els.push(
-      <rect
-        key="backing"
-        x={pad}
-        y={pad}
-        width={innerSize}
-        height={innerSize}
-        rx={size * 0.09}
-        fill="#3F3F46"
-        opacity={0.28}
-      />
-    );
+    // Subtle dark backing underneath clusters so crochet eyelet gaps show depth (matching motif shape!)
+    if (motifStyle === 'hexagon') {
+      const hexR = (n - 0.35) * step + step * 0.45;
+      const bPts: string[] = [];
+      for (let k = 0; k < 6; k++) {
+        const ang = ((k * 60 - 30) * Math.PI) / 180;
+        bPts.push(`${(cx + Math.cos(ang) * hexR).toFixed(1)},${(cy + Math.sin(ang) * hexR).toFixed(1)}`);
+      }
+      els.push(
+        <polygon key="backing_hex" points={bPts.join(' ')} fill="#3F3F46" opacity={0.18} />
+      );
+    } else {
+      els.push(
+        <rect
+          key="backing"
+          x={pad}
+          y={pad}
+          width={innerSize}
+          height={innerSize}
+          rx={size * 0.09}
+          fill="#3F3F46"
+          opacity={0.28}
+        />
+      );
+    }
 
     // Draw each round from center (r=0) to outer (r=n-1)
     for (let r = 0; r < n; r++) {

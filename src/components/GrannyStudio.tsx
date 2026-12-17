@@ -202,6 +202,7 @@ export const GrannyStudio: React.FC<GrannyStudioProps> = ({ svgRef }) => {
               <div className="flex items-center gap-1 min-w-0 flex-1">
                 <Layers className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
                 <input
+                  dir={activeVariant.name.startsWith('#') ? 'ltr' : 'auto'}
                   type="text"
                   value={activeVariant.name}
                   onChange={(e) => renameGrannyVariant(activeVariant.id, e.target.value)}
@@ -636,7 +637,12 @@ export const GrannyStudio: React.FC<GrannyStudioProps> = ({ svgRef }) => {
                     size={34}
                   />
                 </svg>
-                <span className="text-[11px] font-medium text-[#1E293B]">{v.name}</span>
+                <span
+                  dir={v.name.startsWith('#') ? 'ltr' : 'auto'}
+                  className="text-[11px] font-medium text-[#1E293B] font-mono-num"
+                >
+                  {v.name}
+                </span>
                 {granny.variants.length > 1 && (
                   <button
                     onClick={(e) => {

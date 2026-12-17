@@ -100,13 +100,16 @@ export const LiveTrackerStudio: React.FC = () => {
     let text = '';
     if (trackerSource === 'granny' && activeVariant) {
       const rNum = safeCurrentRow;
+      const isHex = granny.motifStyle === 'hexagon';
+      const cornersAr = isHex ? 'ست مرات' : 'أربع مرات';
+      const cornersEn = isHex ? 'six times' : 'four times';
       text = isAr
         ? rNum === 1
-          ? `الدور الأول: حلقة سحرية، 3 عمود بلفة و2 سلسلة أربع مرات.`
-          : `الدور ${rNum}: في كل زاوية 3 عمود و2 سلسلة و3 عمود، وفي كل فراغ جانبي 3 عمود.`
+          ? `الدور الأول: حلقة سحرية، 3 عمود بلفة و2 سلسلة ${cornersAr}.`
+          : `الدور ${rNum}: في كل زاوية (${isHex ? '6 زوايا' : '4 زوايا'}) 3 عمود و2 سلسلة و3 عمود، وفي كل فراغ جانبي 3 عمود.`
         : rNum === 1
-          ? `Round 1: Magic ring, work 3 double crochet and chain 2 four times.`
-          : `Round ${rNum}: Work 3 double crochet, chain 2, 3 double crochet in each corner, and 3 double crochet in each side space.`;
+          ? `Round 1: Magic ring, work 3 double crochet and chain 2 ${cornersEn}.`
+          : `Round ${rNum}: Work 3 double crochet, chain 2, 3 double crochet in each of the ${isHex ? 6 : 4} corners, and 3 double crochet in each side space.`;
     } else if (currentInstruction) {
       const parts = currentInstruction.runs.map((r) => `${r.count} ${r.label}`).join(isAr ? '، ثم ' : ', then ');
       text = isAr
@@ -118,7 +121,7 @@ export const LiveTrackerStudio: React.FC = () => {
     utter.lang = isAr ? 'ar-SA' : 'en-US';
     utter.rate = 0.95;
     window.speechSynthesis.speak(utter);
-  }, [trackerSource, activeVariant, safeCurrentRow, currentInstruction, isAr]);
+  }, [trackerSource, activeVariant, granny.motifStyle, safeCurrentRow, currentInstruction, isAr]);
 
   useEffect(() => {
     if (autoSpeak) speakCurrentRow();
@@ -130,13 +133,18 @@ export const LiveTrackerStudio: React.FC = () => {
       '='.repeat(40),
     ];
     if (trackerSource === 'granny' && activeVariant) {
-      lines.push(isAr ? `باترون مربع الجراني (${activeVariant.name}):` : `Granny Square Pattern (${activeVariant.name}):`);
+      const sides = granny.motifStyle === 'hexagon' ? 6 : 4;
+      lines.push(
+        isAr
+          ? `باترون ${sides === 6 ? 'سداسي' : 'مربع'} الجراني (${activeVariant.name}):`
+          : `Granny ${sides === 6 ? 'Hexagon' : 'Square'} Pattern (${activeVariant.name}):`
+      );
       activeVariant.roundColors.forEach((hex, idx) => {
         const r = idx + 1;
         lines.push(
           isAr
-            ? `الدور ${r} (${hex}): ${r === 1 ? 'حلقة سحرية (3 عمود، 2 سلسلة) × 4' : `في الزوايا (3 عمود، 2 سلسلة، 3 عمود)، وفي الجوانب (3 عمود) — ${r * 4} مجموعات`}`
-            : `Round ${r} (${hex}): ${r === 1 ? 'Magic ring (3 dc, ch 2) x 4' : `Corners (3 dc, ch 2, 3 dc), sides (3 dc) — ${r * 4} clusters`}`
+            ? `الدور ${r} (${hex}): ${r === 1 ? `حلقة سحرية (3 عمود، 2 سلسلة) × ${sides}` : `في الزوايا الـ ${sides} (3 عمود، 2 سلسلة، 3 عمود)، وفي الجوانب (3 عمود) — ${r * sides} مجموعات`}`
+            : `Round ${r} (${hex}): ${r === 1 ? `Magic ring (3 dc, ch 2) x ${sides}` : `In ${sides} corners (3 dc, ch 2, 3 dc), sides (3 dc) — ${r * sides} clusters`}`
         );
       });
     } else {
@@ -384,7 +392,8 @@ export const LiveTrackerStudio: React.FC = () => {
               const rNum = idx + 1;
               const isCurrent = rNum === safeCurrentRow;
               const isDone = trackerCompletedRows.includes(rNum);
-              const totalClusters = rNum === 1 ? 4 : rNum * 4;
+              const sides = granny.motifStyle === 'hexagon' ? 6 : 4;
+              const totalClusters = rNum * sides;
               return (
                 <div
                   key={rNum}
@@ -425,11 +434,11 @@ export const LiveTrackerStudio: React.FC = () => {
                   <p className="text-[11px] text-[#475569] leading-relaxed">
                     {rNum === 1
                       ? isAr
-                        ? 'حلقة سحرية: (3 عمود بلفة، 2 سلسلة) × 4 مرات، أغلق بمنزلقة.'
-                        : 'Magic ring: (3 dc, ch 2) × 4 times, join with sl st.'
+                        ? `حلقة سحرية: (3 عمود بلفة، 2 سلسلة) × ${sides} مرات، أغلق بمنزلقة.`
+                        : `Magic ring: (3 dc, ch 2) × ${sides} times, join with sl st.`
                       : isAr
-                        ? `في كل زاوية (3 عمود، 2 سلسلة، 3 عمود)، وفي كل فراغ جانبي (3 عمود) — إجمالي ${totalClusters} مجموعات.`
-                        : `In each corner work (3 dc, ch 2, 3 dc), in each side space work (3 dc) — ${totalClusters} total clusters.`}
+                        ? `في كل زاوية (${sides} زوايا): (3 عمود، 2 سلسلة، 3 عمود)، وفي كل فراغ جانبي (3 عمود) — إجمالي ${totalClusters} مجموعات.`
+                        : `In each of the ${sides} corners work (3 dc, ch 2, 3 dc), in each side space work (3 dc) — ${totalClusters} total clusters.`}
                   </p>
                 </div>
               );
@@ -529,7 +538,8 @@ export const LiveTrackerStudio: React.FC = () => {
             {/* Big Tap / Spacebar Stitch Counter */}
             <div className="flex items-center gap-1.5 bg-[#F8FAFC] px-2.5 py-1 rounded-lg border border-[#CBD5E1]">
               <span className="text-[11px] font-medium text-[#52637A]">
-                {isAr ? 'غرز (Space):' : 'Stitches:'}
+                {isAr ? 'غرز' : 'Stitches'}
+                <span className="hidden sm:inline"> (Space)</span>:
               </span>
               <button
                 onClick={() => incrementStitch(-1)}

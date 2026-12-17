@@ -1,4 +1,34 @@
-import { PixelGridState } from '../types/studio';
+import { PixelGridState, SoftStroke } from '../types/studio';
+
+export type GridTransformOp =
+  | 'flipH'
+  | 'flipV'
+  | 'rotate90'
+  | 'shiftUp'
+  | 'shiftDown'
+  | 'shiftLeft'
+  | 'shiftRight';
+
+export function transformSoftStrokes(
+  strokes: SoftStroke[],
+  width: number,
+  height: number,
+  op: GridTransformOp
+): SoftStroke[] {
+  if (!strokes.length) return strokes;
+  return strokes.map((s) => ({
+    ...s,
+    points: s.points.map((p) => {
+      if (op === 'flipH') return { ...p, x: width - p.x };
+      if (op === 'flipV') return { ...p, y: height - p.y };
+      if (op === 'rotate90') return { ...p, x: height - p.y, y: p.x };
+      if (op === 'shiftUp') return { ...p, y: p.y - 1 };
+      if (op === 'shiftDown') return { ...p, y: p.y + 1 };
+      if (op === 'shiftLeft') return { ...p, x: p.x - 1 };
+      return { ...p, x: p.x + 1 };
+    }),
+  }));
+}
 
 export function flipGridHorizontal(grid: PixelGridState): (string | null)[] {
   const { width, height, cells } = grid;

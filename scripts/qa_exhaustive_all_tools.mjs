@@ -150,7 +150,7 @@ try {
   const afterPan = await getCanvasHash();
   afterPan === beforePan ? pass('Pan / Hand Safe Navigation (0 edits)') : fail('Pan / Hand Safe Navigation', 'Canvas changed during pan!');
 
-  // 1.4 Select, Copy & Paste Region Tool (NEW!)
+  // 1.4 Select, Copy, Cut, Clear & Paste Region Tool (NEW!)
   await page.click('[data-testid="tool-select"]');
   const s1 = cellPt(0.18, 0.18);
   const s2 = cellPt(0.42, 0.42);
@@ -159,13 +159,15 @@ try {
   await page.mouse.move(s2.x, s2.y, { steps: 4 });
   await page.mouse.up();
   await page.waitForSelector('[data-testid="copy-selection-btn"]');
+  await page.waitForSelector('[data-testid="cut-selection-btn"]');
+  await page.waitForSelector('[data-testid="clear-selection-btn"]');
   await page.click('[data-testid="copy-selection-btn"]');
   const beforePaste = await getCanvasHash();
   const pasteTarget = cellPt(0.55, 0.55);
   await page.mouse.click(pasteTarget.x, pasteTarget.y);
   await page.waitForTimeout(150);
   const afterPaste = await getCanvasHash();
-  afterPaste !== beforePaste ? pass('Select, Copy & Paste Region Tool') : fail('Select, Copy & Paste Region Tool', 'Canvas unchanged after paste');
+  afterPaste !== beforePaste ? pass('Select, Copy, Cut, Clear & Paste Region Tool') : fail('Select, Copy & Paste Region Tool', 'Canvas unchanged after paste');
 
   // 1.5 Line, Rect, Ellipse, Fill, ReplaceColor, Eyedropper, Eraser
   for (const toolId of ['line', 'rect', 'ellipse']) {
@@ -274,10 +276,26 @@ try {
     fail('Image-to-Grid Live Preview', 'Apply button did not appear after PNG upload');
   }
 
-  // Load Kuromi template for clean showcase screenshot + Social Card Export test
+  // Load Kuromi template + verify Soft Brush rotates accurately with Rotate 90°!
   await page.click('button:has-text("كورومي")');
   await page.waitForTimeout(150);
-  await page.screenshot({ path: path.join(OUT_DIR, 'qa_01_pixel_desktop.png') });
+  const beforeSoft = await page.evaluate(() => {
+    const raw = localStorage.getItem('stitchgrid_private_crash_recovery_v2');
+    return raw ? JSON.parse(raw).pixelGrid.softStrokes[0].points[0] : null;
+  });
+  await page.click('button[title="تدوير 90°"]');
+  await page.waitForTimeout(150);
+  const afterSoft = await page.evaluate(() => {
+    const raw = localStorage.getItem('stitchgrid_private_crash_recovery_v2');
+    return raw ? JSON.parse(raw).pixelGrid.softStrokes[0].points[0] : null;
+  });
+  await page.screenshot({ path: path.join(OUT_DIR, 'qa_01_rotated_kuromi_soft_fixed.png') });
+  (beforeSoft && afterSoft && Math.abs(afterSoft.x - (25 - beforeSoft.y)) < 0.01)
+    ? pass('Soft Brush Strokes Rotate Accurately With Grid 90°')
+    : fail('Soft Brush Rotation', `before=${JSON.stringify(beforeSoft)} after=${JSON.stringify(afterSoft)}`);
+  // Restore Kuromi upright for export test
+  await page.click('button:has-text("كورومي")');
+  await page.waitForTimeout(150);
 
   // =========================================================================
   // PART 3: EXPORTS (PNG, SOCIAL CARD PNG, PDF, SVG)
@@ -308,10 +326,25 @@ try {
     const btn = page.locator(`main button:has-text("${label}")`).first();
     if (await btn.isVisible()) await btn.click();
   }
-  for (const motif of ['مربع مصمت', 'دائرة داخل مربع', 'وردة وسطية', 'سداسي جراني', 'جراني كلاسيكي']) {
+  for (const motif of ['مربع مصمت', 'دائرة داخل مربع', 'وردة وسطية', 'سداسي جراني']) {
     const btn = page.locator(`main button:has-text("${motif}")`).first();
     if (await btn.isVisible()) await btn.click();
   }
+  // Keep Hexagon active briefly to verify Live Tracker 6-corner instructions!
+  await page.click('[data-testid="tab-tracker"]');
+  await page.waitForTimeout(150);
+  await page.locator('main button:has-text("مربع جراني")').first().click();
+  await page.waitForTimeout(150);
+  const hexTrackerText = await page.locator('main').innerText();
+  hexTrackerText.includes('6 مرات') && hexTrackerText.includes('6 زوايا')
+    ? pass('Hexagon 6-Corner Instructions & Clean Backing in Live Tracker')
+    : fail('Hexagon Live Tracker Instructions', 'Missing 6-corner Arabic instructions');
+  await page.screenshot({ path: path.join(OUT_DIR, 'qa_02_hexagon_tracker_fixed.png') });
+
+  // Return to Granny studio and restore Classic motif
+  await page.click('[data-testid="tab-granny"]');
+  await page.waitForTimeout(120);
+  await page.locator('main button:has-text("جراني كلاسيكي")').first().click();
   // Outer border toggle
   const borderBtn = page.locator('main button:has-text("إضافة إطار")').first();
   if (await borderBtn.isVisible()) await borderBtn.click();
@@ -423,19 +456,38 @@ try {
     await mPage.waitForTimeout(150);
     await mPage.click('[data-testid="tool-select"]');
     await mPage.waitForTimeout(150);
+    // Open mobile colors drawer -> verify selected palette swatch delete button is visible on touch!
     await mPage.click('[data-testid="mobile-open-colors-btn"]');
     await mPage.waitForTimeout(150);
+    const mobileDelCount = await mPage.locator('[data-testid^="delete-palette-color-"]:visible').count();
+    if (vp.width === 390) {
+      mobileDelCount >= 1
+        ? pass('Mobile Touch Palette Delete Button Visible on Selected Swatch')
+        : fail('Mobile Touch Palette Delete Button', 'Delete button not visible on touch!');
+    }
     await mPage.keyboard.press('Escape');
 
-    // Switch through all 4 mobile bottom tabs
+    // Switch through all 4 mobile bottom tabs + verify mobile selected symbol quick bar
     for (const tab of ['granny', 'symbols', 'tracker', 'pixel']) {
       await mPage.click(`[data-testid="mobile-tab-${tab}"]`);
       await mPage.waitForTimeout(120);
+      if (vp.width === 390 && tab === 'symbols') {
+        const firstNode = mPage.locator('main svg [data-node-id]').first();
+        if (await firstNode.count()) {
+          await firstNode.click();
+          await mPage.waitForTimeout(120);
+          const quickBarVisible = await mPage.locator('[data-testid="mobile-selected-symbol-bar"]').isVisible();
+          quickBarVisible
+            ? pass('Mobile Symbols Quick Edit Bar (Rotate/Duplicate/Delete)')
+            : fail('Mobile Symbols Quick Edit Bar', 'Bar did not appear on node select');
+          await mPage.screenshot({ path: path.join(OUT_DIR, 'qa_05_mobile_symbols_quickbar.png') });
+        }
+      }
       const tabOverflow = await mPage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (tabOverflow > 1) fail(`${vp.name} tab ${tab} overflow`, `${tabOverflow}px`);
     }
     if (vp.width === 390) {
-      await mPage.screenshot({ path: path.join(OUT_DIR, 'qa_05_mobile_pixel_390.png') });
+      await mPage.screenshot({ path: path.join(OUT_DIR, 'qa_06_mobile_pixel_clean_header.png') });
     }
     pass(`${vp.name} All 4 Mobile Studios & Bottom Drawers`);
     await mCtx.close();

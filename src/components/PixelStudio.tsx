@@ -32,6 +32,7 @@ import {
   Hand,
   BoxSelect,
   Copy,
+  Scissors,
   ClipboardPaste,
 } from 'lucide-react';
 import { getStroke } from 'perfect-freehand';
@@ -239,10 +240,14 @@ export const PixelStudio: React.FC = () => {
       else if (k === 'i') setActiveTool('eyedropper');
       else if (k === 's') setActiveTool('softBrush');
       else if (k === 'm') updateGridSettings({ mirrorX: !settings.mirrorX });
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionBox) {
+        e.preventDefault();
+        clearSelectionCells();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setActiveTool, updateGridSettings, settings.mirrorX]);
+  }, [setActiveTool, updateGridSettings, settings.mirrorX, selectionBox]);
 
   const symbolMap = useMemo(() => {
     const m = new Map<string, string>();
@@ -869,21 +874,46 @@ export const PixelStudio: React.FC = () => {
     lastPixelRef.current = null;
   };
 
-  const copySelectionToClipboard = () => {
-    if (!selectionBox) return;
+  const getNormalizedSelection = () => {
+    if (!selectionBox) return null;
     const minX = Math.max(0, Math.min(selectionBox.x0, selectionBox.x1));
     const maxX = Math.min(width - 1, Math.max(selectionBox.x0, selectionBox.x1));
     const minY = Math.max(0, Math.min(selectionBox.y0, selectionBox.y1));
     const maxY = Math.min(height - 1, Math.max(selectionBox.y0, selectionBox.y1));
-    const rw = maxX - minX + 1;
-    const rh = maxY - minY + 1;
-    const copied: (string | null)[] = [];
-    for (let y = minY; y <= maxY; y++) {
-      for (let x = minX; x <= maxX; x++) {
-        copied.push(cells[y * width + x] || backgroundColor);
+    return { minX, maxX, minY, maxY, rw: maxX - minX + 1, rh: maxY - minY + 1 };
+  };
+
+  const clearSelectionCells = () => {
+    const sel = getNormalizedSelection();
+    if (!sel) return;
+    pushUndoSnapshot();
+    const updates: { x: number; y: number; color: string | null }[] = [];
+    for (let y = sel.minY; y <= sel.maxY; y++) {
+      for (let x = sel.minX; x <= sel.maxX; x++) {
+        updates.push({ x, y, color: backgroundColor });
       }
     }
-    setClipboardRegion({ w: rw, h: rh, cells: copied });
+    paintCells(updates);
+    setSelectionBox(null);
+  };
+
+  const copySelectionToClipboard = (andCut = false) => {
+    const sel = getNormalizedSelection();
+    if (!sel) return;
+    const copied: (string | null)[] = [];
+    const clearUpdates: { x: number; y: number; color: string | null }[] = [];
+    for (let y = sel.minY; y <= sel.maxY; y++) {
+      for (let x = sel.minX; x <= sel.maxX; x++) {
+        copied.push(cells[y * width + x] || backgroundColor);
+        if (andCut) clearUpdates.push({ x, y, color: backgroundColor });
+      }
+    }
+    if (andCut) {
+      pushUndoSnapshot();
+      paintCells(clearUpdates);
+      setSelectionBox(null);
+    }
+    setClipboardRegion({ w: sel.rw, h: sel.rh, cells: copied });
     setPasteMode(true);
   };
 
@@ -1427,14 +1457,33 @@ export const PixelStudio: React.FC = () => {
             className="absolute top-2.5 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 z-20 bg-[#1E293B]/95 text-white px-3 py-1.5 rounded-full shadow-lg flex items-center gap-2 text-[11px] whitespace-nowrap"
           >
             {selectionBox && (
-              <button
-                data-testid="copy-selection-btn"
-                onClick={copySelectionToClipboard}
-                className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] font-semibold cursor-pointer"
-              >
-                <Copy className="w-3 h-3" />
-                <span>{isAr ? 'نسخ التحديد للصق' : 'Copy Selection'}</span>
-              </button>
+              <>
+                <button
+                  data-testid="copy-selection-btn"
+                  onClick={() => copySelectionToClipboard(false)}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] font-semibold cursor-pointer"
+                >
+                  <Copy className="w-3 h-3" />
+                  <span>{isAr ? 'نسخ' : 'Copy'}</span>
+                </button>
+                <button
+                  data-testid="cut-selection-btn"
+                  onClick={() => copySelectionToClipboard(true)}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0F766E] hover:bg-[#115E59] font-semibold cursor-pointer"
+                >
+                  <Scissors className="w-3 h-3" />
+                  <span>{isAr ? 'قص ونقل' : 'Cut'}</span>
+                </button>
+                <button
+                  data-testid="clear-selection-btn"
+                  onClick={clearSelectionCells}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] font-semibold cursor-pointer"
+                  title={isAr ? 'مسح الخلايا المحددة (Delete)' : 'Clear selected cells (Delete)'}
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>{isAr ? 'مسح' : 'Clear'}</span>
+                </button>
+              </>
             )}
             {pasteMode && clipboardRegion && (
               <span className="flex items-center gap-1 text-[#5EEAD4] font-semibold">

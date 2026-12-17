@@ -713,6 +713,63 @@ export const CrochetChartStudio: React.FC<CrochetChartStudioProps> = ({ svgRef }
           </div>
         )}
 
+        {/* Mobile Quick Edit Bar for Selected Symbol (Rotate / Duplicate / Delete with 1 tap!) */}
+        {!zenMode && selectedNode && (
+          <div
+            data-testid="mobile-selected-symbol-bar"
+            className="md:hidden bg-[#F8FAFC] border-t border-[#CBD5E1] px-2.5 py-1.5 flex items-center justify-between gap-1.5 shrink-0"
+          >
+            <span className="text-[11px] font-semibold text-[#1E293B] truncate">
+              {SYMBOL_DEFS.find((d) => d.type === selectedNode.type)?.[isAr ? 'ar' : 'en']}
+            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={() => updateSymbolNode(selectedNode.id, { rotation: (selectedNode.rotation - 15 + 360) % 360 })}
+                className="p-1.5 rounded bg-white border border-[#CBD5E1] text-[#334155] cursor-pointer"
+                title="-15°"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => updateSymbolNode(selectedNode.id, { rotation: (selectedNode.rotation + 15) % 360 })}
+                className="p-1.5 rounded bg-white border border-[#CBD5E1] text-[#334155] cursor-pointer"
+                title="+15°"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => updateSymbolNode(selectedNode.id, { color: activeColor })}
+                className="w-6 h-6 rounded border border-black/25 cursor-pointer"
+                style={{ backgroundColor: activeColor }}
+                title={isAr ? 'تلوين باللون النشط' : 'Apply Active Color'}
+              />
+              <button
+                onClick={() =>
+                  addSymbolNode({
+                    type: selectedNode.type,
+                    x: selectedNode.x + 18,
+                    y: selectedNode.y + 18,
+                    rotation: selectedNode.rotation,
+                    color: selectedNode.color,
+                    round: selectedNode.round,
+                  })
+                }
+                className="p-1.5 rounded bg-white border border-[#CBD5E1] text-[#2563EB] cursor-pointer"
+                title={isAr ? 'تكرار' : 'Duplicate'}
+              >
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => deleteSymbolNode(selectedNode.id)}
+                className="p-1.5 rounded bg-white border border-[#FECACA] text-[#DC2626] cursor-pointer"
+                title={isAr ? 'حذف' : 'Delete'}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Mobile Thumb-Zone Symbol Strip */}
         {!zenMode && (
           <div

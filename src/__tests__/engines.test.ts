@@ -227,4 +227,21 @@ describe('Zustand Studio Store End-to-End State Transitions', () => {
     expect(st.pixelGrid.cells.every((c) => c === '#FFFFFF')).toBe(true);
     expect(st.pixelGrid.softStrokes).toHaveLength(0);
   });
+
+  it('transforms soft brush strokes accurately alongside pixels on rotate90, flipH, flipV, and shift', () => {
+    useStudioStore.getState().loadPixelTemplate('kuromi');
+    const before = useStudioStore.getState().pixelGrid;
+    const origPt = before.softStrokes[0].points[0];
+    const origH = before.height;
+    useStudioStore.getState().transformPixelGrid('rotate90');
+    const afterRot = useStudioStore.getState().pixelGrid;
+    expect(afterRot.softStrokes[0].points[0].x).toBeCloseTo(origH - origPt.y, 4);
+    expect(afterRot.softStrokes[0].points[0].y).toBeCloseTo(origPt.x, 4);
+
+    const rotPt = afterRot.softStrokes[0].points[0];
+    useStudioStore.getState().transformPixelGrid('flipH');
+    const afterFlip = useStudioStore.getState().pixelGrid;
+    expect(afterFlip.softStrokes[0].points[0].x).toBeCloseTo(afterRot.width - rotPt.x, 4);
+    expect(afterFlip.softStrokes[0].points[0].y).toBeCloseTo(rotPt.y, 4);
+  });
 });

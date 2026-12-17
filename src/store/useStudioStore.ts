@@ -32,6 +32,7 @@ import {
   rotateGrid90CW,
   shiftGrid,
   stampTextToGridCells,
+  transformSoftStrokes,
 } from '../utils/pixelTransforms';
 import { pickSymbolForIndex } from '../data/craftPalettes';
 import { generateBlanketLayout, generateGrannyVariants } from '../utils/grannyEngine';
@@ -976,21 +977,24 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   transformPixelGrid: (action) => {
     const pg = get().pixelGrid;
     get().pushUndoSnapshot();
+    const softStrokes = transformSoftStrokes(pg.softStrokes, pg.width, pg.height, action);
     if (action === 'flipH') {
-      set({ pixelGrid: { ...pg, cells: flipGridHorizontal(pg) } });
+      set({ pixelGrid: { ...pg, cells: flipGridHorizontal(pg), softStrokes } });
     } else if (action === 'flipV') {
-      set({ pixelGrid: { ...pg, cells: flipGridVertical(pg) } });
+      set({ pixelGrid: { ...pg, cells: flipGridVertical(pg), softStrokes } });
     } else if (action === 'rotate90') {
       const rot = rotateGrid90CW(pg);
-      set({ pixelGrid: { ...pg, width: rot.width, height: rot.height, cells: rot.cells } });
+      set({
+        pixelGrid: { ...pg, width: rot.width, height: rot.height, cells: rot.cells, softStrokes },
+      });
     } else if (action === 'shiftUp') {
-      set({ pixelGrid: { ...pg, cells: shiftGrid(pg, 0, -1) } });
+      set({ pixelGrid: { ...pg, cells: shiftGrid(pg, 0, -1), softStrokes } });
     } else if (action === 'shiftDown') {
-      set({ pixelGrid: { ...pg, cells: shiftGrid(pg, 0, 1) } });
+      set({ pixelGrid: { ...pg, cells: shiftGrid(pg, 0, 1), softStrokes } });
     } else if (action === 'shiftLeft') {
-      set({ pixelGrid: { ...pg, cells: shiftGrid(pg, -1, 0) } });
+      set({ pixelGrid: { ...pg, cells: shiftGrid(pg, -1, 0), softStrokes } });
     } else if (action === 'shiftRight') {
-      set({ pixelGrid: { ...pg, cells: shiftGrid(pg, 1, 0) } });
+      set({ pixelGrid: { ...pg, cells: shiftGrid(pg, 1, 0), softStrokes } });
     }
   },
 

@@ -283,9 +283,16 @@ export const DatabaseProjectsModal: React.FC = () => {
                           {new Date(p.updatedAt).toLocaleDateString(isAr ? 'ar' : 'en')}
                         </div>
                         {isActive && (
-                          <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-[#2563EB] text-white text-[9px] font-semibold">
-                            {isAr ? 'المشروع المفتوح حالياً' : 'Currently Open'}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                            <span className="inline-block px-1.5 py-0.5 rounded bg-[#2563EB] text-white text-[9px] font-semibold">
+                              {isAr ? 'المشروع المفتوح حالياً' : 'Currently Open'}
+                            </span>
+                            {savedProjects.length === 1 && (
+                              <span className="inline-block px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569] text-[9px] font-medium">
+                                {isAr ? 'محمي من الحذف (آخر مشروع)' : 'Protected (last project)'}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
 

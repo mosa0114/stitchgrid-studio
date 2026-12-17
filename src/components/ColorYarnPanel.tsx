@@ -575,10 +575,7 @@ export const ColorYarnPanel: React.FC = () => {
                   return (
                     <div key={c.id} className="relative group">
                       <button
-                        onClick={() => {
-                          handleSelectColor(c.hex);
-                          if (mode === 'granny') toggleGrannyYarnColor(c.hex);
-                        }}
+                        onClick={() => handleSelectColor(c.hex)}
                         title={`${isAr && c.nameAr ? c.nameAr : c.name} (${c.hex})`}
                         className={`w-full aspect-square rounded-md border transition-transform cursor-pointer flex items-center justify-center text-[11px] font-bold ${
                           selected
@@ -587,19 +584,48 @@ export const ColorYarnPanel: React.FC = () => {
                         }`}
                         style={{ backgroundColor: c.hex, color: getContrastingInk(c.hex) }}
                       >
-                        {mode === 'granny' && inGranny ? (
-                          <Check className="w-3.5 h-3.5" />
-                        ) : (
-                          <span className="opacity-70">{c.symbol}</span>
-                        )}
+                        <span className="opacity-70">{c.symbol}</span>
                       </button>
+
+                      {/* Dedicated Granny Auto-Generator Pool Toggle (separate from active brush color!) */}
+                      {mode === 'granny' && (
+                        <button
+                          data-testid={`granny-pool-toggle-${c.id}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleGrannyYarnColor(c.hex);
+                          }}
+                          title={
+                            inGranny
+                              ? isAr
+                                ? 'مضمّن في التوليد التلقائي للجراني (انقر للإزالة)'
+                                : 'Included in Granny auto-generator (click to remove)'
+                              : isAr
+                                ? 'إضافة إلى ألوان التوليد التلقائي للجراني'
+                                : 'Add to Granny auto-generator pool'
+                          }
+                          className={`absolute -bottom-1 -start-1 w-4.5 h-4.5 rounded-full border flex items-center justify-center cursor-pointer shadow-2xs ${
+                            inGranny
+                              ? 'bg-[#2563EB] border-white text-white'
+                              : 'bg-white border-[#CBD5E1] text-[#64748B] hover:border-[#2563EB]'
+                          }`}
+                        >
+                          {inGranny ? <Check className="w-2.5 h-2.5" /> : <Plus className="w-2.5 h-2.5" />}
+                        </button>
+                      )}
+
+                      {/* Delete Swatch (always visible on selected swatch for Touch Phones + Hover on PC!) */}
                       {userPalette.length > 2 && (
                         <button
+                          data-testid={`delete-palette-color-${c.id}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             removeFromUserPalette(c.id);
                           }}
-                          className="absolute -top-1 -end-1 w-4 h-4 rounded-full bg-white border border-[#CBD5E1] text-[#64748B] hover:text-red-600 hidden group-hover:flex items-center justify-center cursor-pointer"
+                          title={isAr ? 'حذف اللون من اللوحة' : 'Remove color from palette'}
+                          className={`absolute -top-1 -end-1 w-4.5 h-4.5 rounded-full bg-white border border-[#CBD5E1] text-[#64748B] hover:text-red-600 hover:border-red-300 items-center justify-center cursor-pointer shadow-2xs ${
+                            selected ? 'flex' : 'hidden group-hover:flex'
+                          }`}
                         >
                           <Trash2 className="w-2.5 h-2.5" />
                         </button>
@@ -611,8 +637,8 @@ export const ColorYarnPanel: React.FC = () => {
               {mode === 'granny' && (
                 <p className="text-[10px] text-[#52637A]">
                   {isAr
-                    ? 'انقر على أي لون لإضافته أو إزالته من خيوط مربعات الجراني.'
-                    : 'Click swatches to toggle them in your Granny Square yarn pool.'}
+                    ? 'انقر على اللون لاختياره للرسم، واستخدم زر (+ / ✓) أسفل اللون لتضمينه بالتوليد التلقائي.'
+                    : 'Click a swatch to select it for painting; use the corner (+ / ✓) badge to toggle it in auto-generation.'}
                 </p>
               )}
             </div>

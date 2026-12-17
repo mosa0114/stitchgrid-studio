@@ -116,17 +116,23 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
           className="flex items-center gap-1.5 px-1.5 py-1 rounded-md hover:bg-[#F3F6FA] border border-transparent hover:border-[#D5DCE4] text-start cursor-pointer min-w-0"
           title={isAr ? 'مشاريعي وقاعدة البيانات المحلية' : 'Projects & Local Database'}
         >
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-md bg-[#1E293B] text-white flex items-center justify-center shrink-0">
+          <div className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-md bg-[#1E293B] text-white flex items-center justify-center shrink-0">
             <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="2">
               <rect x="3" y="3" width="8" height="8" rx="1" fill="#2563EB" stroke="none" />
               <rect x="13" y="3" width="8" height="8" rx="1" />
               <rect x="3" y="13" width="8" height="8" rx="1" />
               <circle cx="17" cy="17" r="3.5" stroke="#38BDF8" />
             </svg>
+            <span
+              className={`sm:hidden absolute -bottom-0.5 -end-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
+                saveStatus === 'saving' ? 'bg-[#F59E0B]' : 'bg-[#10B981]'
+              }`}
+              aria-hidden="true"
+            />
           </div>
-          <div className="leading-tight max-w-24 sm:max-w-36 truncate">
+          <div className="hidden sm:block leading-tight max-w-36 truncate">
             <div className="text-xs font-bold text-[#1E293B] truncate">{projectTitle}</div>
-            <div className="text-[10px] text-[#0F766E] hidden sm:flex items-center gap-1 font-medium">
+            <div className="text-[10px] text-[#0F766E] flex items-center gap-1 font-medium">
               <Database className="w-3 h-3" />
               <span>
                 {saveStatus === 'saving'
