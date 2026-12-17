@@ -280,6 +280,38 @@ export async function permanentlyDeleteProjectFromDb(projectKey: string): Promis
   }
 }
 
+export async function listYarnStashFromDb(): Promise<StashYarnRecord[]> {
+  try {
+    return await studioDb.yarnStash.orderBy('addedAt').reverse().toArray();
+  } catch {
+    return [];
+  }
+}
+
+export async function addYarnToStashInDb(yarn: Omit<StashYarnRecord, 'id' | 'addedAt'>): Promise<void> {
+  try {
+    const cleanHex = sanitizeHex(yarn.hex);
+    const existing = await studioDb.yarnStash.where('hex').equals(cleanHex).first();
+    if (!existing) {
+      await studioDb.yarnStash.add({
+        ...yarn,
+        hex: cleanHex,
+        addedAt: Date.now(),
+      });
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export async function removeYarnFromStashInDb(hex: string): Promise<void> {
+  try {
+    await studioDb.yarnStash.where('hex').equals(sanitizeHex(hex)).delete();
+  } catch {
+    // ignore
+  }
+}
+
 export async function setAppMeta(key: string, value: string): Promise<void> {
   try {
     await studioDb.meta.put({ key, value });

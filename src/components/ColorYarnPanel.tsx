@@ -10,6 +10,7 @@ import {
   Wand2,
   Camera,
   X,
+  Bookmark,
 } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
 import {
@@ -46,6 +47,10 @@ export const ColorYarnPanel: React.FC = () => {
     applyThemePalette,
     granny,
     toggleGrannyYarnColor,
+    myYarnStash,
+    addToMyYarnStash,
+    removeFromMyYarnStash,
+    applyMyYarnStashToGranny,
     applyImportedGrid,
     setMode,
     mobileColorDrawerOpen,
@@ -119,13 +124,19 @@ export const ColorYarnPanel: React.FC = () => {
   const [selectedBrand, setSelectedBrand] = useState<Exclude<CraftBrand, 'Custom'>>('Alize Cotton Gold');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Image-to-Grid state
+  // Image-to-Grid state with Live Preview before applying!
   const [imgWidth, setImgWidth] = useState(32);
   const [imgHeight, setImgHeight] = useState(32);
   const [imgMaxColors, setImgMaxColors] = useState(6);
   const [imgBrand, setImgBrand] = useState<CraftBrand | 'AUTO'>('AUTO');
   const [imgDither, setImgDither] = useState<DitherAlgorithm>('nearest');
   const [importing, setImporting] = useState(false);
+  const [selectedImgFile, setSelectedImgFile] = useState<File | null>(null);
+  const [imgPreviewResult, setImgPreviewResult] = useState<{
+    cells: (string | null)[];
+    usedHexes: string[];
+  } | null>(null);
+  const imgPreviewCanvasRef = useRef<HTMLCanvasElement>(null);
   const imgInputRef = useRef<HTMLInputElement>(null);
 
   // Photo Yarn Eyedropper ("التقط لون خيطك من صورة")
@@ -179,25 +190,58 @@ export const ColorYarnPanel: React.FC = () => {
     setHexDraft(norm);
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Live re-quantize preview whenever user adjusts Width/Height/Colors/Brand/Dither!
+  React.useEffect(() => {
+    if (!selectedImgFile) return;
+    let cancelled = false;
+    setImporting(true);
+    imageFileToPixelGrid(
+      selectedImgFile,
+      imgWidth,
+      imgHeight,
+      imgMaxColors,
+      imgBrand,
+      imgDither
+    )
+      .then((res) => {
+        if (!cancelled) setImgPreviewResult(res);
+      })
+      .finally(() => {
+        if (!cancelled) setImporting(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedImgFile, imgWidth, imgHeight, imgMaxColors, imgBrand, imgDither]);
+
+  // Draw live quantized preview onto preview canvas
+  React.useEffect(() => {
+    const c = imgPreviewCanvasRef.current;
+    if (!c || !imgPreviewResult) return;
+    const scale = Math.max(3, Math.floor(240 / Math.max(imgWidth, imgHeight)));
+    c.width = imgWidth * scale;
+    c.height = imgHeight * scale;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    for (let y = 0; y < imgHeight; y++) {
+      for (let x = 0; x < imgWidth; x++) {
+        ctx.fillStyle = imgPreviewResult.cells[y * imgWidth + x] || '#FFFFFF';
+        ctx.fillRect(x * scale, y * scale, scale, scale);
+      }
+    }
+  }, [imgPreviewResult, imgWidth, imgHeight]);
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setImporting(true);
-    try {
-      const result = await imageFileToPixelGrid(
-        file,
-        imgWidth,
-        imgHeight,
-        imgMaxColors,
-        imgBrand,
-        imgDither
-      );
-      applyImportedGrid(imgWidth, imgHeight, result.cells, result.usedHexes);
-      setMode('pixel');
-    } finally {
-      setImporting(false);
-      e.target.value = '';
-    }
+    setSelectedImgFile(file);
+    e.target.value = '';
+  };
+
+  const handleApplyPreviewToGrid = () => {
+    if (!imgPreviewResult) return;
+    applyImportedGrid(imgWidth, imgHeight, imgPreviewResult.cells, imgPreviewResult.usedHexes);
+    setMode('pixel');
   };
 
   const handleYarnPhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -715,37 +759,114 @@ export const ColorYarnPanel: React.FC = () => {
               </div>
             </div>
 
+            {/* Persistent Global My Yarn Stash (IndexedDB yarnStash table — shared across ALL projects!) */}
+            <div className="p-2 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-[#92400E] flex items-center gap-1">
+                  <Bookmark className="w-3.5 h-3.5" />
+                  <span>{isAr ? `مخزون خيوطي الدائم (${myYarnStash.length})` : `My Yarn Stash (${myYarnStash.length})`}</span>
+                </span>
+                {myYarnStash.length > 0 && (
+                  <button
+                    onClick={() => {
+                      applyMyYarnStashToGranny();
+                      setMode('granny');
+                    }}
+                    className="text-[10px] font-bold text-[#B45309] hover:underline cursor-pointer"
+                  >
+                    {isAr ? 'تطبيق بالجراني' : 'Use in Granny'}
+                  </button>
+                )}
+              </div>
+              {myYarnStash.length === 0 ? (
+                <p className="text-[10px] text-[#92400E]/80">
+                  {isAr
+                    ? 'اضغط على أيقونة الحفظ بجانب أي خيط لحفظه في مخزونك الدائم عبر كل المشاريع.'
+                    : 'Tap the bookmark icon on any yarn below to save it permanently to your stash.'}
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1">
+                  {myYarnStash.map((y) => (
+                    <div
+                      key={y.hex}
+                      className="inline-flex items-center gap-1 ps-1 pe-1.5 py-0.5 rounded-full bg-white border border-[#FDE68A] text-[10px]"
+                    >
+                      <button
+                        onClick={() => handleSelectColor(y.hex)}
+                        className="w-3.5 h-3.5 rounded-full border border-black/20 cursor-pointer"
+                        style={{ backgroundColor: y.hex }}
+                        title={`${y.brand} #${y.code}`}
+                      />
+                      <span className="font-mono-num text-[#1E293B]" dir="ltr">
+                        {y.code}
+                      </span>
+                      <button
+                        onClick={() => removeFromMyYarnStash(y.hex)}
+                        className="text-[#94A3B8] hover:text-red-600 cursor-pointer"
+                        aria-label="Remove yarn"
+                      >
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Swatch List */}
             <div className="space-y-1">
               {brandColors.map((c) => {
                 const isSelected = activeColor === c.hex;
+                const inStash = myYarnStash.some((y) => y.hex === c.hex);
                 return (
-                  <button
+                  <div
                     key={c.id}
-                    onClick={() => {
-                      addToUserPalette(c);
-                      if (mode === 'granny') toggleGrannyYarnColor(c.hex);
-                    }}
-                    className={`w-full flex items-center gap-2 p-1.5 rounded-md border text-start transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-1.5 p-1.5 rounded-md border transition-colors ${
                       isSelected
                         ? 'border-[#2563EB] bg-[#EFF6FF]'
                         : 'border-transparent hover:bg-[#F4F7FA]'
                     }`}
                   >
-                    <span
-                      className="w-6 h-6 rounded border border-black/20 shrink-0"
-                      style={{ backgroundColor: c.hex }}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs font-medium text-[#1E293B] truncate">
-                        {isAr && c.nameAr ? c.nameAr : c.name}
+                    <button
+                      onClick={() => {
+                        addToUserPalette(c);
+                        if (mode === 'granny') toggleGrannyYarnColor(c.hex);
+                      }}
+                      className="flex-1 flex items-center gap-2 text-start min-w-0 cursor-pointer"
+                    >
+                      <span
+                        className="w-6 h-6 rounded border border-black/20 shrink-0"
+                        style={{ backgroundColor: c.hex }}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-medium text-[#1E293B] truncate">
+                          {isAr && c.nameAr ? c.nameAr : c.name}
+                        </div>
+                        <div className="text-[10px] font-mono-num text-[#64748B]" dir="ltr">
+                          {c.code.startsWith('#') ? c.code : `#${c.code}`} · {c.hex}
+                        </div>
                       </div>
-                      <div className="text-[10px] font-mono-num text-[#64748B]" dir="ltr">
-                        {c.code.startsWith('#') ? c.code : `#${c.code}`} · {c.hex}
-                      </div>
-                    </div>
-                    <Plus className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-                  </button>
+                    </button>
+                    <button
+                      onClick={() =>
+                        inStash
+                          ? removeFromMyYarnStash(c.hex)
+                          : addToMyYarnStash({
+                              hex: c.hex,
+                              name: c.name,
+                              nameAr: c.nameAr,
+                              brand: c.brand,
+                              code: c.code,
+                            })
+                      }
+                      title={isAr ? 'حفظ في مخزون خيوطي الدائم' : 'Save to My Yarn Stash'}
+                      className={`p-1 rounded cursor-pointer ${
+                        inStash ? 'text-[#D97706]' : 'text-[#94A3B8] hover:text-[#D97706]'
+                      }`}
+                    >
+                      <Bookmark className="w-3.5 h-3.5" fill={inStash ? 'currentColor' : 'none'} />
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -854,19 +975,45 @@ export const ColorYarnPanel: React.FC = () => {
               <button
                 onClick={() => imgInputRef.current?.click()}
                 disabled={importing}
-                className="w-full py-2.5 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full py-2 px-3 rounded-lg border border-[#2563EB] text-[#2563EB] hover:bg-[#EFF6FF] text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
               >
-                <Wand2 className="w-4 h-4" />
+                <ImagePlus className="w-4 h-4" />
                 <span>
-                  {importing
+                  {selectedImgFile
                     ? isAr
-                      ? 'جاري التحويل...'
-                      : 'Converting...'
+                      ? 'تغيير الصورة المختارة'
+                      : 'Change Selected Image'
                     : isAr
-                      ? 'اختر صورة وحوّلها لباترون'
-                      : 'Choose Image & Convert'}
+                      ? 'اختر صورة للمعاينة الحيّة'
+                      : 'Choose Image to Preview'}
                 </span>
               </button>
+
+              {/* Live Quantized Preview before Overwriting Canvas! */}
+              {imgPreviewResult && (
+                <div className="p-2.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-semibold text-[#334155]">
+                    <span>{isAr ? 'معاينة النتيجة قبل الاعتماد:' : 'Live Pattern Preview:'}</span>
+                    <span className="font-mono-num text-[#0F766E]">
+                      {imgPreviewResult.usedHexes.length} {isAr ? 'ألوان' : 'colors'}
+                    </span>
+                  </div>
+                  <div className="flex justify-center">
+                    <canvas
+                      ref={imgPreviewCanvasRef}
+                      className="max-w-full rounded border border-[#CBD5E1]"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                  </div>
+                  <button
+                    onClick={handleApplyPreviewToGrid}
+                    className="w-full py-2 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Wand2 className="w-4 h-4" />
+                    <span>{isAr ? 'اعتماد الباترون على اللوحة' : 'Apply Pattern to Canvas'}</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Photo Yarn Color Sampler ("التقط لون خيطك من صورة") */}

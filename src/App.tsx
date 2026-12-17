@@ -11,6 +11,7 @@ import { LiveTrackerStudio } from './components/LiveTrackerStudio';
 import { NewProjectModal } from './components/NewProjectModal';
 import { DatabaseProjectsModal } from './components/DatabaseProjectsModal';
 import { ComplianceModal } from './components/ComplianceModal';
+import { HelpGuideModal } from './components/HelpGuideModal';
 
 export const App: React.FC = () => {
   const {
@@ -183,6 +184,7 @@ export const App: React.FC = () => {
       <NewProjectModal />
       <DatabaseProjectsModal />
       <ComplianceModal />
+      <HelpGuideModal />
     </div>
   );
 };

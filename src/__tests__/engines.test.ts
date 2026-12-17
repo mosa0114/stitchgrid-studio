@@ -30,10 +30,10 @@ import {
 import { useStudioStore } from '../store/useStudioStore';
 
 describe('Craft Color Databases (GitHub makebead/craft-color-codes + Yarn Brands)', () => {
-  it('loads over 2,000 official craft, yarn, embroidery, and bead colors across 10 brands', () => {
-    expect(Object.keys(ALL_BRAND_PALETTES).length).toBe(10);
+  it('loads over 2,000 official craft, yarn, embroidery, and bead colors across 11 brands', () => {
+    expect(Object.keys(ALL_BRAND_PALETTES).length).toBe(11);
     expect(DMC_FLOSS.length).toBeGreaterThanOrEqual(450);
-    expect(TOTAL_CRAFT_COLOR_COUNT).toBeGreaterThan(2000);
+    expect(TOTAL_CRAFT_COLOR_COUNT).toBeGreaterThan(2500);
   });
 
   it('matches exact and nearest yarn/DMC shades accurately using CIEDE2000', () => {

@@ -198,6 +198,19 @@ export function estimateGrannyYarnUsage(project: GrannyProjectState): {
     usageMap.set(project.joinColor, { meters: prev.meters + joinMeters, count: prev.count });
   }
 
+  // Add outer blanket border rounds yarn estimate (perimeter scales with each round!)
+  const outerBorders = project.outerBorderColors || [];
+  if (outerBorders.length > 0 && project.blanketCells.length > 0) {
+    const baseW = project.blanketCols * project.squareSizeCm;
+    const baseH = project.blanketRows * project.squareSizeCm;
+    outerBorders.forEach((bHex, idx) => {
+      const roundPerimeterCm = 2 * (baseW + baseH + (idx + 1) * 6);
+      const borderMeters = (roundPerimeterCm / 100) * 14 * wf.baseCmFactor;
+      const prev = usageMap.get(bHex) || { meters: 0, count: 0 };
+      usageMap.set(bHex, { meters: prev.meters + borderMeters, count: prev.count + 1 });
+    });
+  }
+
   let totalMeters = 0;
   let totalGrams = 0;
   const items: YarnEstimateItem[] = [];

@@ -21,6 +21,7 @@ import {
   PanelLeft,
   PanelRight,
   Maximize2,
+  HelpCircle,
 } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
 import { StudioMode } from '../types/studio';
@@ -49,6 +50,7 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
     setNewFileModalOpen,
     setDbModalOpen,
     setComplianceModalOpen,
+    setHelpModalOpen,
     mobileColorDrawerOpen,
     setMobileColorDrawerOpen,
     desktopToolsOpen,
@@ -173,7 +175,7 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
 
       {/* Right Actions */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {mode === 'pixel' && (
+        {mode !== 'tracker' && (
           <div className="flex items-center border border-[#D5DCE4] rounded-md bg-white overflow-hidden">
             <button
               onClick={undo}
@@ -278,6 +280,16 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
                 </button>
                 <button
                   onClick={() => {
+                    downloadPixelPNG(pixelGrid, userPalette, 'stitchgrid-artwork-clean.png', true);
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#F3F6FA] cursor-pointer"
+                >
+                  <FileImage className="w-4 h-4 text-[#EC4899]" />
+                  <span>{isAr ? 'تصدير رسمة صافية PNG (بلا شبكة)' : 'Export Clean Art PNG (No Grid)'}</span>
+                </button>
+                <button
+                  onClick={() => {
                     downloadPixelPDF(pixelGrid, userPalette, projectTitle, lang);
                     setExportOpen(false);
                   }}
@@ -355,6 +367,17 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
           className="hidden"
           onChange={handleImportJSON}
         />
+
+        {/* Quick Help Guide Button (accessible on BOTH Phone & Desktop!) */}
+        <button
+          data-testid="open-help-btn"
+          aria-label={isAr ? 'دليل الاستخدام السريع' : 'Quick Start Guide'}
+          onClick={() => setHelpModalOpen(true)}
+          className="p-1.5 rounded-md border border-[#D5DCE4] bg-white hover:bg-[#EFF6FF] text-[#475569] hover:text-[#2563EB] cursor-pointer"
+          title={isAr ? 'دليل الاستخدام السريع' : 'Quick Start Guide'}
+        >
+          <HelpCircle className="w-4 h-4" />
+        </button>
 
         {/* Compliance / Privacy / Open-Source Licenses Button */}
         <button

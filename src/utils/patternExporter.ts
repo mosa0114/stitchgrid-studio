@@ -1,11 +1,10 @@
-import { jsPDF } from 'jspdf';
 import {
   GrannyProjectState,
   Language,
   PixelGridState,
   UniversalColor,
 } from '../types/studio';
-import { findClosestCraftColors } from './colorEngine';
+import { findClosestCraftColors, getContrastingInk } from './colorEngine';
 import { estimateGrannyYarnUsage } from './grannyEngine';
 
 export interface RLERun {
@@ -112,15 +111,12 @@ export function generateC2CInstructions(
   return result;
 }
 
-/**
- * Renders crisp Arabic/English header & legend block onto HiDPI canvas so PDF text never garbles Arabic!
- */
 function renderLegendSheetToDataURL(
   heading: string,
   subtitle: string,
-  rows: { swatch: string; primary: string; secondary: string }[],
+  rows: { swatch?: string; primary: string; secondary: string }[],
   lang: Language
-): string {
+): { dataUrl: string; width: number; height: number } {
   const c = document.createElement('canvas');
   const W = 1240;
   const rowH = 52;
@@ -138,51 +134,59 @@ function renderLegendSheetToDataURL(
 
   const padX = isRtl ? W - 48 : 48;
   ctx.fillStyle = '#1E293B';
-  ctx.font = '700 32px "IBM Plex Sans Arabic", sans-serif';
-  ctx.fillText(heading, padX, 64);
+  ctx.font = '700 30px "IBM Plex Sans Arabic", sans-serif';
+  ctx.fillText(heading, padX, 62);
 
   ctx.fillStyle = '#52637A';
-  ctx.font = '500 20px "IBM Plex Sans Arabic", sans-serif';
-  ctx.fillText(subtitle, padX, 102);
+  ctx.font = '500 19px "IBM Plex Sans Arabic", sans-serif';
+  ctx.fillText(subtitle, padX, 98);
 
   ctx.strokeStyle = '#CBD5E1';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(48, 126);
-  ctx.lineTo(W - 48, 126);
+  ctx.moveTo(48, 122);
+  ctx.lineTo(W - 48, 122);
   ctx.stroke();
 
   rows.forEach((r, idx) => {
-    const y = 166 + idx * rowH;
-    const swX = isRtl ? W - 92 : 48;
-    ctx.fillStyle = r.swatch;
-    ctx.fillRect(swX, y - 22, 42, 30);
-    ctx.strokeStyle = '#94A3B8';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(swX, y - 22, 42, 30);
+    const y = 162 + idx * rowH;
+    let textX = padX;
+    if (r.swatch) {
+      const swX = isRtl ? W - 92 : 48;
+      ctx.fillStyle = r.swatch;
+      ctx.fillRect(swX, y - 22, 42, 30);
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(swX, y - 22, 42, 30);
+      textX = isRtl ? W - 110 : 108;
+    }
 
-    const textX = isRtl ? W - 110 : 108;
     ctx.fillStyle = '#1E293B';
-    ctx.font = '600 21px "IBM Plex Sans Arabic", sans-serif';
-    ctx.fillText(r.primary, textX, y);
+    ctx.font = '600 20px "IBM Plex Sans Arabic", sans-serif';
+    ctx.fillText(r.primary.slice(0, 68), textX, y);
 
-    ctx.fillStyle = '#475569';
-    ctx.font = '500 18px "IBM Plex Mono", "IBM Plex Sans Arabic", monospace';
-    ctx.textAlign = isRtl ? 'left' : 'right';
-    ctx.fillText(r.secondary, isRtl ? 48 : W - 48, y);
-    ctx.textAlign = isRtl ? 'right' : 'left';
+    if (r.secondary) {
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 17px "IBM Plex Mono", "IBM Plex Sans Arabic", monospace';
+      ctx.textAlign = isRtl ? 'left' : 'right';
+      ctx.fillText(r.secondary, isRtl ? 48 : W - 48, y);
+      ctx.textAlign = isRtl ? 'right' : 'left';
+    }
   });
 
-  return c.toDataURL('image/png');
+  return { dataUrl: c.toDataURL('image/png'), width: W, height: H };
 }
 
 export function exportPixelGridToCanvas(
   grid: PixelGridState,
   palette: UniversalColor[],
-  cellSize = 28
+  cellSize = 28,
+  options?: { forceNoGrid?: boolean }
 ): HTMLCanvasElement {
   const { width, height, cells, backgroundColor, settings, softStrokes } = grid;
-  const margin = settings.showNumbers ? 36 : 12;
+  const showGrid = options?.forceNoGrid ? false : settings.showGrid && settings.previewStyle !== 'clean';
+  const showNumbers = options?.forceNoGrid ? false : settings.showNumbers && settings.previewStyle !== 'clean';
+  const margin = showNumbers ? 36 : 12;
   const cellW = cellSize;
   const cellH = Math.round(cellSize * settings.cellAspectRatio);
 
@@ -197,21 +201,53 @@ export function exportPixelGridToCanvas(
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const hex = cells[y * width + x] || backgroundColor;
-      ctx.fillStyle = hex;
-      ctx.fillRect(margin + x * cellW, margin + y * cellH, cellW, cellH);
+      const px = margin + x * cellW;
+      const py = margin + y * cellH;
 
-      if (settings.showSymbols) {
+      if (settings.previewStyle === 'crossStitch') {
+        ctx.fillStyle = '#FAF8F5';
+        ctx.fillRect(px, py, cellW, cellH);
+        if (hex.toUpperCase() !== backgroundColor.toUpperCase()) {
+          ctx.strokeStyle = hex;
+          ctx.lineWidth = Math.max(2, cellW * 0.22);
+          ctx.lineCap = 'round';
+          const pad = cellW * 0.2;
+          ctx.beginPath();
+          ctx.moveTo(px + pad, py + pad);
+          ctx.lineTo(px + cellW - pad, py + cellH - pad);
+          ctx.moveTo(px + cellW - pad, py + pad);
+          ctx.lineTo(px + pad, py + cellH - pad);
+          ctx.stroke();
+        }
+      } else if (settings.previewStyle === 'perlerBeads') {
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillRect(px, py, cellW, cellH);
+        const r = Math.min(cellW, cellH) * 0.44;
+        ctx.beginPath();
+        ctx.arc(px + cellW / 2, py + cellH / 2, r, 0, Math.PI * 2);
+        ctx.fillStyle = hex;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(px + cellW / 2, py + cellH / 2, r * 0.34, 0, Math.PI * 2);
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fill();
+      } else {
+        ctx.fillStyle = hex;
+        ctx.fillRect(px, py, cellW, cellH);
+      }
+
+      if (settings.showSymbols && !options?.forceNoGrid && settings.previewStyle === 'grid') {
         const matched = palette.find((c) => c.hex.toUpperCase() === hex.toUpperCase());
         if (matched && hex.toUpperCase() !== backgroundColor.toUpperCase()) {
-          ctx.fillStyle = '#111827';
-          ctx.font = `${Math.max(10, Math.floor(cellSize * 0.48))}px sans-serif`;
+          // P0 FIX: High-contrast ink (white on dark cells, dark on light cells!)
+          ctx.fillStyle = getContrastingInk(hex);
+          ctx.font = `700 ${Math.max(10, Math.floor(cellSize * 0.48))}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(
-            matched.symbol,
-            margin + x * cellW + cellW / 2,
-            margin + y * cellH + cellH / 2
-          );
+          ctx.fillText(matched.symbol, px + cellW / 2, py + cellH / 2);
         }
       }
     }
@@ -222,6 +258,9 @@ export function exportPixelGridToCanvas(
     for (const stroke of softStrokes) {
       if (stroke.zOrder !== zOrder || stroke.points.length === 0) continue;
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(margin, margin, width * cellW, height * cellH);
+      ctx.clip();
       ctx.globalAlpha = stroke.opacity;
       if (stroke.blur > 0) {
         ctx.filter = `blur(${stroke.blur * (cellSize / 20)}px)`;
@@ -254,7 +293,7 @@ export function exportPixelGridToCanvas(
 
   drawSoftStrokes('belowGrid');
 
-  if (settings.showGrid) {
+  if (showGrid) {
     for (let x = 0; x <= width; x++) {
       const isMajor = settings.majorEvery > 0 && x % settings.majorEvery === 0;
       ctx.strokeStyle = settings.gridColor;
@@ -277,7 +316,7 @@ export function exportPixelGridToCanvas(
 
   drawSoftStrokes('aboveGrid');
 
-  if (settings.showNumbers) {
+  if (showNumbers) {
     ctx.fillStyle = '#334155';
     ctx.font = '600 11px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
@@ -301,20 +340,27 @@ export function exportPixelGridToCanvas(
   return canvas;
 }
 
-export function downloadPixelPNG(grid: PixelGridState, palette: UniversalColor[], filename = 'stitchgrid-pattern.png') {
-  const canvas = exportPixelGridToCanvas(grid, palette, 32);
+export function downloadPixelPNG(
+  grid: PixelGridState,
+  palette: UniversalColor[],
+  filename = 'stitchgrid-pattern.png',
+  forceNoGrid = false
+) {
+  const canvas = exportPixelGridToCanvas(grid, palette, 32, { forceNoGrid });
   const link = document.createElement('a');
   link.download = filename;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }
 
-export function downloadPixelPDF(
+export async function downloadPixelPDF(
   grid: PixelGridState,
   palette: UniversalColor[],
   title = 'StitchGrid Pattern',
   lang: Language = 'ar'
 ) {
+  // P0 FIX: Lazy dynamic import of jsPDF so initial mobile bundle drops ~629 kB!
+  const { jsPDF } = await import('jspdf');
   const canvas = exportPixelGridToCanvas(grid, palette, 28);
   const imgData = canvas.toDataURL('image/png');
   const pdf = new jsPDF({
@@ -333,14 +379,14 @@ export function downloadPixelPDF(
   const drawH = canvas.height * ratio;
   pdf.addImage(imgData, 'PNG', (pageW - drawW) / 2, (pageH - drawH) / 2, drawW, drawH);
 
-  // Page 2: Crisp Arabic/English Color & Yarn Legend Sheet
+  // Page 2+: Paginated Color & Yarn Legend Sheets (max 14 rows per page, zero squishing!)
   const counts = new Map<string, number>();
   for (const c of grid.cells) {
     const hex = (c || grid.backgroundColor).toUpperCase();
     counts.set(hex, (counts.get(hex) || 0) + 1);
   }
 
-  const legendRows = Array.from(counts.entries())
+  const allLegendRows = Array.from(counts.entries())
     .sort((a, b) => b[1] - a[1])
     .map(([hex, count]) => {
       const closest = findClosestCraftColors(hex, 'ALL', 1)[0];
@@ -353,17 +399,43 @@ export function downloadPixelPDF(
       };
     });
 
-  const legendImg = renderLegendSheetToDataURL(
-    title,
-    lang === 'ar'
-      ? `جدول الألوان وأقرب خيوط — ${grid.width} × ${grid.height} غرزة`
-      : `Color & Yarn Legend — ${grid.width} x ${grid.height} stitches`,
-    legendRows,
-    lang
-  );
+  const chunkSize = 14;
+  for (let i = 0; i < allLegendRows.length; i += chunkSize) {
+    const slice = allLegendRows.slice(i, i + chunkSize);
+    const sheet = renderLegendSheetToDataURL(
+      title,
+      lang === 'ar'
+        ? `جدول الألوان وأقرب خيوط — ${grid.width} × ${grid.height} غرزة`
+        : `Color & Yarn Legend — ${grid.width} x ${grid.height} stitches`,
+      slice,
+      lang
+    );
+    pdf.addPage();
+    const sRatio = Math.min((pageW - 24) / sheet.width, (pageH - 24) / sheet.height);
+    pdf.addImage(sheet.dataUrl, 'PNG', 12, 12, sheet.width * sRatio, sheet.height * sRatio);
+  }
 
-  pdf.addPage();
-  pdf.addImage(legendImg, 'PNG', 12, 12, pageW - 24, Math.min(pageH - 24, ((pageW - 24) * 0.72)));
+  // Final Page(s): Written Tapestry RLE Instructions
+  const written = generateTapestryInstructions(grid, palette, lang);
+  const rleRows = written.map((r) => ({
+    primary: `${lang === 'ar' ? 'سطر' : 'Row'} ${r.rowNumber} [${r.side}]: ${r.runs
+      .map((x) => `${x.count} ${x.label}`)
+      .join('، ')}`,
+    secondary: r.direction === 'RTL' ? '←' : '→',
+  }));
+  const rlePageSize = 16;
+  for (let i = 0; i < Math.min(rleRows.length, 64); i += rlePageSize) {
+    const slice = rleRows.slice(i, i + rlePageSize);
+    const sheet = renderLegendSheetToDataURL(
+      lang === 'ar' ? 'التعليمات المكتوبة سطراً بسطر (Tapestry RLE)' : 'Written Row-by-Row Instructions (Tapestry RLE)',
+      `${title} — ${lang === 'ar' ? `السطور ${i + 1} إلى ${i + slice.length}` : `Rows ${i + 1} - ${i + slice.length}`}`,
+      slice,
+      lang
+    );
+    pdf.addPage();
+    const sRatio = Math.min((pageW - 24) / sheet.width, (pageH - 24) / sheet.height);
+    pdf.addImage(sheet.dataUrl, 'PNG', 12, 12, sheet.width * sRatio, sheet.height * sRatio);
+  }
 
   pdf.save('stitchgrid-pattern.pdf');
 }
@@ -391,11 +463,12 @@ export function downloadGrannyPNG(svgElement: SVGSVGElement | null, filename = '
   img.src = url;
 }
 
-export function downloadGrannyPDF(
+export async function downloadGrannyPDF(
   project: GrannyProjectState,
   svgElement: SVGSVGElement | null,
   lang: Language = 'ar'
 ) {
+  const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const estimate = estimateGrannyYarnUsage(project);
 
@@ -412,9 +485,9 @@ export function downloadGrannyPDF(
 
   const finishPdf = (imgData?: string) => {
     if (imgData) {
-      pdf.addImage(imgData, 'PNG', 18, 16, 174, 130);
+      pdf.addImage(imgData, 'PNG', 18, 14, 174, 130);
     }
-    const legendImg = renderLegendSheetToDataURL(
+    const sheet = renderLegendSheetToDataURL(
       lang === 'ar' ? 'خطة بطانية مربعات الجراني' : 'Granny Square Blanket Plan',
       lang === 'ar'
         ? `${project.blanketCols} × ${project.blanketRows} مربع (${estimate.blanketWidthCm}×${estimate.blanketHeightCm} سم) · ${project.roundsCount} أدوار/مربع`
@@ -422,7 +495,8 @@ export function downloadGrannyPDF(
       legendRows,
       lang
     );
-    pdf.addImage(legendImg, 'PNG', 14, imgData ? 152 : 16, 182, 128);
+    const sRatio = Math.min(182 / sheet.width, 130 / sheet.height);
+    pdf.addImage(sheet.dataUrl, 'PNG', 14, imgData ? 150 : 16, sheet.width * sRatio, sheet.height * sRatio);
     pdf.save('granny-blanket-plan.pdf');
   };
 

@@ -113,6 +113,33 @@ export const YARNART_JEANS = makePalette('YarnArt Jeans', [
   ['50', 'Deep Violet', 'بنفسجي عميق', '#5B3A7D'],
 ]);
 
+export const HIMALAYA_DOLPHIN_BABY = makePalette('Himalaya Dolphin Baby', [
+  ['80301', 'Pure White', 'أبيض قطيفة', '#FFFFFF'],
+  ['80308', 'Cream Milk', 'كريمي حليبي', '#F5EEDC'],
+  ['80342', 'Warm Sand', 'رملي دافئ', '#DECDB6'],
+  ['80336', 'Teddy Brown', 'بني دبدوب', '#9C7456'],
+  ['80337', 'Dark Cocoa', 'بني كاكاو غامق', '#4A3022'],
+  ['80311', 'Velvet Black', 'أسود مخملي', '#1C1C20'],
+  ['80325', 'Silver Grey', 'رمادي فضي', '#B8BDC2'],
+  ['80320', 'Charcoal Grey', 'رمادي فحمي', '#585D64'],
+  ['80303', 'Baby Pink', 'وردي أطفال', '#F6C1D4'],
+  ['80319', 'Sweet Pink', 'وردي حلوى', '#EC86B5'],
+  ['80314', 'Raspberry', 'توتي فاقع', '#C83B78'],
+  ['80318', 'Cherry Red', 'أحمر كرزي', '#C82233'],
+  ['80316', 'Peach Coral', 'خوخي ناعم', '#F4A688'],
+  ['80312', 'Tangerine', 'برتقالي مشرق', '#EB7A34'],
+  ['80302', 'Duckling Yellow', 'أصفر كتكوتي', '#F7DE6F'],
+  ['80313', 'Mustard Honey', 'عسلي خردلي', '#D69E24'],
+  ['80307', 'Mint Pastel', 'نعناعي فاتح', '#9CDAC8'],
+  ['80334', 'Sage Leaf', 'أخضر مريمي', '#84A383'],
+  ['80332', 'Emerald Green', 'أخضر زمردي', '#247B58'],
+  ['80306', 'Baby Blue', 'أزرق بيبي', '#A0CCF0'],
+  ['80315', 'Turquoise', 'تركواز زاهي', '#37B0CE'],
+  ['80321', 'Royal Navy', 'كحلي ملكي', '#213B75'],
+  ['80305', 'Soft Lilac', 'ليلكي ناعم', '#CCB2E6'],
+  ['80328', 'Deep Plum', 'بنفسجي عميق', '#633478'],
+]);
+
 export const STYLECRAFT_DK = makePalette('Stylecraft Special DK', [
   ['1001', 'White', 'أبيض', '#FFFFFF'],
   ['1005', 'Cream', 'كريمي', '#F2EAD3'],
@@ -161,6 +188,7 @@ export const PIXEL_ART_256 = adaptCraftDataset(
 export const ALL_BRAND_PALETTES: Record<Exclude<CraftBrand, 'Custom'>, UniversalColor[]> = {
   'Alize Cotton Gold': ALIZE_COTTON_GOLD,
   'YarnArt Jeans': YARNART_JEANS,
+  'Himalaya Dolphin Baby': HIMALAYA_DOLPHIN_BABY,
   'Stylecraft Special DK': STYLECRAFT_DK,
   'Red Heart Super Saver': RED_HEART,
   'DMC Floss': DMC_FLOSS,

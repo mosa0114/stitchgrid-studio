@@ -19,7 +19,6 @@ import {
   Eye,
   EyeOff,
   LayoutGrid,
-  RotateCcw,
   Replace,
   X,
   Image as ImageIcon,
@@ -34,7 +33,7 @@ import {
 } from 'lucide-react';
 import { getStroke } from 'perfect-freehand';
 import { useStudioStore } from '../store/useStudioStore';
-import { PixelTool, SoftStroke, SoftStrokePoint } from '../types/studio';
+import { GridPreviewStyle, PixelTool, SoftStroke, SoftStrokePoint } from '../types/studio';
 import { PixelTemplateId } from '../data/presets';
 import { getContrastingInk } from '../utils/colorEngine';
 
@@ -290,21 +289,66 @@ export const PixelStudio: React.FC = () => {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, totalW, totalH);
 
-    // 1. Pixel Cells
+    // 1. Pixel Cells (supports 4 Craft Preview Modes: Grid / Cross-Stitch X / Perler Beads / Clean!)
+    const previewStyle = settings.previewStyle || 'grid';
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const hex = cells[y * width + x] || backgroundColor;
-        ctx.fillStyle = hex;
-        ctx.fillRect(margin + x * cellW, margin + y * cellH, cellW, cellH);
+        const px = margin + x * cellW;
+        const py = margin + y * cellH;
 
-        if (settings.showSymbols && zoom >= 14 && hex.toUpperCase() !== backgroundColor.toUpperCase()) {
-          const sym = symbolMap.get(hex.toUpperCase());
-          if (sym) {
-            ctx.fillStyle = getContrastingInk(hex);
-            ctx.font = `600 ${Math.max(9, Math.floor(zoom * 0.48))}px sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(sym, margin + x * cellW + cellW / 2, margin + y * cellH + cellH / 2);
+        if (previewStyle === 'crossStitch') {
+          ctx.fillStyle = '#FAF8F5';
+          ctx.fillRect(px, py, cellW, cellH);
+          // Subtle Aida cloth holes
+          ctx.fillStyle = '#CBD5E1';
+          ctx.fillRect(px, py, 1.5, 1.5);
+          if (hex.toUpperCase() !== backgroundColor.toUpperCase()) {
+            const pad = Math.max(2, cellW * 0.2);
+            ctx.strokeStyle = hex;
+            ctx.lineWidth = Math.max(1.8, cellW * 0.22);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(px + pad, py + pad);
+            ctx.lineTo(px + cellW - pad, py + cellH - pad);
+            ctx.moveTo(px + cellW - pad, py + pad);
+            ctx.lineTo(px + pad, py + cellH - pad);
+            ctx.stroke();
+          }
+        } else if (previewStyle === 'perlerBeads') {
+          ctx.fillStyle = '#F1F5F9';
+          ctx.fillRect(px, py, cellW, cellH);
+          const r = Math.min(cellW, cellH) * 0.45;
+          ctx.beginPath();
+          ctx.arc(px + cellW / 2, py + cellH / 2, r, 0, Math.PI * 2);
+          ctx.fillStyle = hex;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+          // Center bead hole
+          ctx.beginPath();
+          ctx.arc(px + cellW / 2, py + cellH / 2, r * 0.34, 0, Math.PI * 2);
+          ctx.fillStyle = '#F1F5F9';
+          ctx.fill();
+        } else {
+          ctx.fillStyle = hex;
+          ctx.fillRect(px, py, cellW, cellH);
+
+          if (
+            previewStyle === 'grid' &&
+            settings.showSymbols &&
+            zoom >= 14 &&
+            hex.toUpperCase() !== backgroundColor.toUpperCase()
+          ) {
+            const sym = symbolMap.get(hex.toUpperCase());
+            if (sym) {
+              ctx.fillStyle = getContrastingInk(hex);
+              ctx.font = `600 ${Math.max(9, Math.floor(zoom * 0.48))}px sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(sym, px + cellW / 2, py + cellH / 2);
+            }
           }
         }
       }
@@ -411,8 +455,8 @@ export const PixelStudio: React.FC = () => {
 
     drawSoftLayer('belowGrid');
 
-    // 2. Crisp Grid Lines (matching Photo 1 black grid!)
-    if (settings.showGrid) {
+    // 2. Crisp Grid Lines (matching Photo 1 black grid — hidden cleanly in Clean/Beads/CrossStitch modes!)
+    if (settings.showGrid && previewStyle === 'grid') {
       for (let x = 0; x <= width; x++) {
         const isBorder = x === 0 || x === width;
         const isMajor = !isBorder && settings.majorEvery > 0 && x % settings.majorEvery === 0;
@@ -952,6 +996,39 @@ export const PixelStudio: React.FC = () => {
               <FlipVertical2 className="w-3.5 h-3.5" />
               <span>{isAr ? 'عمودي' : 'Mirror Y'}</span>
             </button>
+          </div>
+        </div>
+
+        {/* Multi-Craft Preview Mode Switcher (Grid / Cross-Stitch X / Perler Beads / Clean!) */}
+        <div className="space-y-1.5 pt-2 border-t border-[#E2E8F0]">
+          <div className="text-[11px] font-semibold text-[#52637A]">
+            {isAr ? 'نمط العرض الحرفي' : 'Craft Preview Mode'}
+          </div>
+          <div className="grid grid-cols-2 gap-1">
+            {(
+              [
+                ['grid', 'شبكة مربعات', 'Grid'],
+                ['crossStitch', 'تطريز ✕', 'Cross-Stitch'],
+                ['perlerBeads', 'خرز حراري ◉', 'Perler Beads'],
+                ['clean', 'صافي بلا شبكة', 'Clean Art'],
+              ] as [GridPreviewStyle, string, string][]
+            ).map(([ps, ar, en]) => {
+              const active = (settings.previewStyle || 'grid') === ps;
+              return (
+                <button
+                  key={ps}
+                  data-testid={`preview-style-${ps}`}
+                  onClick={() => updateGridSettings({ previewStyle: ps })}
+                  className={`py-1 px-1.5 rounded border text-[10px] font-semibold cursor-pointer ${
+                    active
+                      ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]'
+                      : 'bg-white border-[#CBD5E1] text-[#334155] hover:bg-[#F8FAFC]'
+                  }`}
+                >
+                  {isAr ? ar : en}
+                </button>
+              );
+            })}
           </div>
         </div>
 

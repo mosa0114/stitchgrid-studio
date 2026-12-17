@@ -38,17 +38,21 @@ import { generateBlanketLayout, generateGrannyVariants } from '../utils/grannyEn
 import { normalizeHex } from '../utils/colorEngine';
 import { parseAndSanitizeProjectJSON } from '../utils/validators';
 import {
+  addYarnToStashInDb,
   getAppMeta,
   listProjectsFromDb,
   listTrashedProjectsFromDb,
+  listYarnStashFromDb,
   loadProjectFromDb,
   permanentlyDeleteProjectFromDb,
   readSyncCrashRecoverySnapshot,
+  removeYarnFromStashInDb,
   requestPersistentPrivateStorage,
   restoreProjectFromTrashInDb,
   saveAppPrefsToDb,
   saveProjectToDb,
   softDeleteProjectInDb,
+  StashYarnRecord,
   writeSyncCrashRecoverySnapshot,
 } from '../db/projectDb';
 
@@ -57,6 +61,8 @@ interface HistorySnapshot {
   softStrokes: SoftStroke[];
   width: number;
   height: number;
+  granny: GrannyProjectState;
+  symbolsNodes: CrochetSymbolNode[];
 }
 
 export interface ProjectSummaryItem {
@@ -87,6 +93,7 @@ interface StudioStore {
   projectTitle: string;
   savedProjects: ProjectSummaryItem[];
   trashedProjects: ProjectSummaryItem[];
+  myYarnStash: StashYarnRecord[];
   storageInfo: { persisted: boolean; usageMB: number; quotaMB: number };
   saveStatus: 'saved' | 'saving';
   dbHydrated: boolean;
@@ -99,6 +106,7 @@ interface StudioStore {
   newFileModalOpen: boolean;
   dbModalOpen: boolean;
   complianceModalOpen: boolean;
+  helpModalOpen: boolean;
 
   // Color & Tools
   activeColor: string;
@@ -139,6 +147,10 @@ interface StudioStore {
   setNewFileModalOpen: (open: boolean) => void;
   setDbModalOpen: (open: boolean) => void;
   setComplianceModalOpen: (open: boolean) => void;
+  setHelpModalOpen: (open: boolean) => void;
+  addToMyYarnStash: (yarn: { hex: string; name: string; nameAr?: string; brand: string; code: string }) => Promise<void>;
+  removeFromMyYarnStash: (hex: string) => Promise<void>;
+  applyMyYarnStashToGranny: () => void;
   hydrateFromDatabase: () => Promise<void>;
   refreshSavedProjects: () => Promise<void>;
   saveCurrentProject: () => Promise<void>;
@@ -241,6 +253,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   projectTitle: 'غرزة وبكسل — مشروعي',
   savedProjects: [],
   trashedProjects: [],
+  myYarnStash: [],
   storageInfo: { persisted: false, usageMB: 0, quotaMB: 0 },
   saveStatus: 'saved',
   dbHydrated: false,
@@ -253,6 +266,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   newFileModalOpen: false,
   dbModalOpen: false,
   complianceModalOpen: false,
+  helpModalOpen: false,
 
   activeColor: '#2C2C2E',
   userPalette: createInitialUserPalette(),
@@ -303,6 +317,30 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   setNewFileModalOpen: (newFileModalOpen) => set({ newFileModalOpen }),
   setDbModalOpen: (dbModalOpen) => set({ dbModalOpen }),
   setComplianceModalOpen: (complianceModalOpen) => set({ complianceModalOpen }),
+  setHelpModalOpen: (helpModalOpen) => set({ helpModalOpen }),
+
+  addToMyYarnStash: async (yarn) => {
+    await addYarnToStashInDb(yarn);
+    const myYarnStash = await listYarnStashFromDb();
+    set({ myYarnStash });
+  },
+
+  removeFromMyYarnStash: async (hex) => {
+    await removeYarnFromStashInDb(hex);
+    const myYarnStash = await listYarnStashFromDb();
+    set({ myYarnStash });
+  },
+
+  applyMyYarnStashToGranny: () => {
+    const stash = get().myYarnStash;
+    if (stash.length === 0) return;
+    get().pushUndoSnapshot();
+    const hexes = stash.map((y) => y.hex);
+    set((s) => ({
+      granny: { ...s.granny, yarnColors: hexes },
+    }));
+    get().regenerateGrannyVariants();
+  },
 
   hydrateFromDatabase: async () => {
     try {
@@ -327,7 +365,10 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         }
       }
 
-      const trashed = await listTrashedProjectsFromDb();
+      const [trashed, myYarnStash] = await Promise.all([
+        listTrashedProjectsFromDb(),
+        listYarnStashFromDb(),
+      ]);
       const mapSummary = (p: (typeof list)[number]): ProjectSummaryItem => ({
         projectKey: p.projectKey,
         title: p.title,
@@ -358,6 +399,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
           trackerCompletedRows: target.tracker?.completedRows || [],
           savedProjects: summaries,
           trashedProjects: trashedSummaries,
+          myYarnStash,
           storageInfo,
           lastSavedAt: target.updatedAt,
           saveStatus: 'saved',
@@ -367,6 +409,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         set({
           savedProjects: summaries,
           trashedProjects: trashedSummaries,
+          myYarnStash,
           storageInfo,
           saveStatus: 'saved',
           dbHydrated: true,
@@ -656,6 +699,15 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         })),
         width: state.pixelGrid.width,
         height: state.pixelGrid.height,
+        granny: {
+          ...state.granny,
+          yarnColors: [...state.granny.yarnColors],
+          lockedRounds: { ...state.granny.lockedRounds },
+          outerBorderColors: [...(state.granny.outerBorderColors || [])],
+          variants: state.granny.variants.map((v) => ({ ...v, roundColors: [...v.roundColors] })),
+          blanketCells: [...state.granny.blanketCells],
+        },
+        symbolsNodes: state.symbolsChart.nodes.map((n) => ({ ...n })),
       };
       return {
         undoStack: [...state.undoStack.slice(-(MAX_UNDO - 1)), snap],
@@ -672,6 +724,15 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         softStrokes: state.pixelGrid.softStrokes.map((st) => ({ ...st, points: [...st.points] })),
         width: state.pixelGrid.width,
         height: state.pixelGrid.height,
+        granny: {
+          ...state.granny,
+          yarnColors: [...state.granny.yarnColors],
+          lockedRounds: { ...state.granny.lockedRounds },
+          outerBorderColors: [...(state.granny.outerBorderColors || [])],
+          variants: state.granny.variants.map((v) => ({ ...v, roundColors: [...v.roundColors] })),
+          blanketCells: [...state.granny.blanketCells],
+        },
+        symbolsNodes: state.symbolsChart.nodes.map((n) => ({ ...n })),
       };
       return {
         pixelGrid: {
@@ -681,6 +742,8 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
           cells: prev.cells,
           softStrokes: prev.softStrokes,
         },
+        granny: prev.granny,
+        symbolsChart: { ...state.symbolsChart, nodes: prev.symbolsNodes, selectedNodeId: null },
         undoStack: state.undoStack.slice(0, -1),
         redoStack: [...state.redoStack, currentSnap],
       };
@@ -695,6 +758,15 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         softStrokes: state.pixelGrid.softStrokes.map((st) => ({ ...st, points: [...st.points] })),
         width: state.pixelGrid.width,
         height: state.pixelGrid.height,
+        granny: {
+          ...state.granny,
+          yarnColors: [...state.granny.yarnColors],
+          lockedRounds: { ...state.granny.lockedRounds },
+          outerBorderColors: [...(state.granny.outerBorderColors || [])],
+          variants: state.granny.variants.map((v) => ({ ...v, roundColors: [...v.roundColors] })),
+          blanketCells: [...state.granny.blanketCells],
+        },
+        symbolsNodes: state.symbolsChart.nodes.map((n) => ({ ...n })),
       };
       return {
         pixelGrid: {
@@ -704,6 +776,8 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
           cells: next.cells,
           softStrokes: next.softStrokes,
         },
+        granny: next.granny,
+        symbolsChart: { ...state.symbolsChart, nodes: next.symbolsNodes, selectedNodeId: null },
         undoStack: [...state.undoStack, currentSnap],
         redoStack: state.redoStack.slice(0, -1),
       };
@@ -972,7 +1046,8 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
       return { granny: { ...state.granny, yarnColors: nextColors } };
     }),
 
-  setGrannyRoundColor: (variantId, roundIndex, hex) =>
+  setGrannyRoundColor: (variantId, roundIndex, hex) => {
+    get().pushUndoSnapshot();
     set((state) => {
       const safe = normalizeHex(hex);
       const variants = state.granny.variants.map((v) => {
@@ -982,7 +1057,8 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         return { ...v, roundColors: copy };
       });
       return { granny: { ...state.granny, variants } };
-    }),
+    });
+  },
 
   toggleLockRound: (roundIndex, hex) =>
     set((state) => {
@@ -1001,7 +1077,8 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
       return { granny: { ...state.granny, lockedRounds: locks, variants } };
     }),
 
-  regenerateGrannyVariants: () =>
+  regenerateGrannyVariants: () => {
+    get().pushUndoSnapshot();
     set((state) => {
       const g = state.granny;
       const variants = generateGrannyVariants(
@@ -1025,9 +1102,11 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
           blanketCells,
         },
       };
-    }),
+    });
+  },
 
-  applyBlanketLayoutMode: (layoutMode) =>
+  applyBlanketLayoutMode: (layoutMode) => {
+    get().pushUndoSnapshot();
     set((state) => {
       const g = state.granny;
       const blanketCells = generateBlanketLayout(
@@ -1037,18 +1116,22 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         layoutMode
       );
       return { granny: { ...g, blanketCells } };
-    }),
+    });
+  },
 
-  setBlanketCellVariant: (cellIndex, variantId) =>
+  setBlanketCellVariant: (cellIndex, variantId) => {
+    get().pushUndoSnapshot();
     set((state) => {
       const cells = [...state.granny.blanketCells];
       if (cellIndex >= 0 && cellIndex < cells.length) {
         cells[cellIndex] = variantId;
       }
       return { granny: { ...state.granny, blanketCells: cells } };
-    }),
+    });
+  },
 
-  swapBlanketCells: (indexA, indexB) =>
+  swapBlanketCells: (indexA, indexB) => {
+    get().pushUndoSnapshot();
     set((state) => {
       const cells = [...state.granny.blanketCells];
       if (
@@ -1063,7 +1146,8 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         cells[indexB] = tmp;
       }
       return { granny: { ...state.granny, blanketCells: cells } };
-    }),
+    });
+  },
 
   deleteGrannyVariant: (variantId) =>
     set((state) => {
@@ -1242,7 +1326,8 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   setActiveSymbol: (activeSymbol) =>
     set((s) => ({ symbolsChart: { ...s.symbolsChart, activeSymbol } })),
 
-  addSymbolNode: (node) =>
+  addSymbolNode: (node) => {
+    get().pushUndoSnapshot();
     set((s) => {
       const id = `sym_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
       const full: CrochetSymbolNode = { ...node, id };
@@ -1253,7 +1338,8 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
           selectedNodeId: id,
         },
       };
-    }),
+    });
+  },
 
   updateSymbolNode: (id, partial) =>
     set((s) => ({
@@ -1263,16 +1349,19 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
       },
     })),
 
-  deleteSymbolNode: (id) =>
+  deleteSymbolNode: (id) => {
+    get().pushUndoSnapshot();
     set((s) => ({
       symbolsChart: {
         ...s.symbolsChart,
         nodes: s.symbolsChart.nodes.filter((n) => n.id !== id),
         selectedNodeId: s.symbolsChart.selectedNodeId === id ? null : s.symbolsChart.selectedNodeId,
       },
-    })),
+    }));
+  },
 
-  duplicateSymbolNode: (id) =>
+  duplicateSymbolNode: (id) => {
+    get().pushUndoSnapshot();
     set((s) => {
       const src = s.symbolsChart.nodes.find((n) => n.id === id);
       if (!src) return s;
@@ -1285,7 +1374,8 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
           selectedNodeId: newId,
         },
       };
-    }),
+    });
+  },
 
   selectSymbolNode: (selectedNodeId) =>
     set((s) => ({ symbolsChart: { ...s.symbolsChart, selectedNodeId } })),

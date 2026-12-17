@@ -104,5 +104,38 @@ describe('Mathematical Craft & Color Science Standards', () => {
     expect(byHex.get('#222222')!).toBeGreaterThan(byHex.get('#111111')!);
     expect(Number.isFinite(est.totalMeters)).toBe(true);
     expect(Number.isFinite(est.totalGrams)).toBe(true);
+
+    // P0 check: Outer blanket border rounds MUST increase yarn consumption accurately
+    const withOuterBorder = { ...isolated, outerBorderColors: ['#AA0000', '#BB0000'] };
+    const estBorder = estimateGrannyYarnUsage(withOuterBorder);
+    expect(estBorder.totalMeters).toBeGreaterThan(est.totalMeters);
+    expect(estBorder.items.some((i) => i.hex === '#AA0000')).toBe(true);
+  });
+
+  it('supports universal Undo/Redo across Granny Studio and Crochet Symbol Chart Studio', async () => {
+    const { useStudioStore } = await import('../store/useStudioStore');
+    const st = useStudioStore.getState();
+    st.loadClassicGrannyPreset();
+    const beforeVars = useStudioStore.getState().granny.variants.map((v) => v.id).join(',');
+    useStudioStore.getState().regenerateGrannyVariants();
+    const afterVars = useStudioStore.getState().granny.variants.map((v) => v.id).join(',');
+    expect(afterVars).not.toBe(beforeVars);
+
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().granny.variants.map((v) => v.id).join(',')).toBe(beforeVars);
+
+    // Crochet Symbol undo/redo
+    const beforeNodes = useStudioStore.getState().symbolsChart.nodes.length;
+    useStudioStore.getState().addSymbolNode({
+      type: 'puff',
+      x: 200,
+      y: 200,
+      rotation: 0,
+      color: '#2563EB',
+      round: 2,
+    });
+    expect(useStudioStore.getState().symbolsChart.nodes.length).toBe(beforeNodes + 1);
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().symbolsChart.nodes.length).toBe(beforeNodes);
   });
 });

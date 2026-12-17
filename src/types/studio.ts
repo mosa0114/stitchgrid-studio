@@ -6,6 +6,7 @@ export type CraftBrand =
   | 'Custom'
   | 'Alize Cotton Gold'
   | 'YarnArt Jeans'
+  | 'Himalaya Dolphin Baby'
   | 'Stylecraft Special DK'
   | 'Red Heart Super Saver'
   | 'DMC Floss'
@@ -55,6 +56,8 @@ export interface SoftStroke {
   points: SoftStrokePoint[];
 }
 
+export type GridPreviewStyle = 'grid' | 'crossStitch' | 'perlerBeads' | 'clean';
+
 export interface GridSettings {
   showGrid: boolean;
   gridColor: string;
@@ -68,6 +71,7 @@ export interface GridSettings {
   showSoftLayer: boolean;
   mirrorX: boolean;
   mirrorY: boolean;
+  previewStyle?: GridPreviewStyle;
 }
 
 export interface ReferenceOverlay {

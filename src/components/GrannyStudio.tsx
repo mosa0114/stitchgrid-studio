@@ -4,7 +4,6 @@ import {
   Lock,
   Unlock,
   Sparkles,
-  RotateCcw,
   Plus,
   Layers,
   Ruler,
