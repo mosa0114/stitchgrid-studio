@@ -594,6 +594,7 @@ export const LiveTrackerStudio: React.FC = () => {
                 cells={pixelGrid.cells}
                 backgroundColor={pixelGrid.backgroundColor}
                 bottomUp={pixelGrid.settings.bottomUpNumbers}
+                leftHanded={pixelGrid.settings.leftHanded}
                 activeRow={safeCurrentRow}
                 mode={trackerSource === 'c2c' ? 'c2c' : 'tapestry'}
               />
@@ -633,9 +634,10 @@ const SpotlightGridSVG: React.FC<{
   cells: (string | null)[];
   backgroundColor: string;
   bottomUp: boolean;
+  leftHanded: boolean;
   activeRow: number;
   mode: 'tapestry' | 'c2c';
-}> = ({ width, height, cells, backgroundColor, bottomUp, activeRow, mode }) => {
+}> = ({ width, height, cells, backgroundColor, bottomUp, leftHanded, activeRow, mode }) => {
   const cellPx = Math.max(10, Math.min(20, Math.floor(500 / Math.max(width, height))));
   const svgW = width * cellPx;
   const svgH = height * cellPx;
@@ -652,7 +654,8 @@ const SpotlightGridSVG: React.FC<{
           const rowNum = bottomUp ? height - y : y + 1;
           isHighlighted = rowNum === activeRow;
         } else {
-          const diag = width - 1 - x + (height - 1 - y) + 1;
+          const colDist = leftHanded ? x : width - 1 - x;
+          const diag = colDist + (height - 1 - y) + 1;
           isHighlighted = diag === activeRow;
         }
 

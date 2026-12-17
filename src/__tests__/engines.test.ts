@@ -244,4 +244,32 @@ describe('Zustand Studio Store End-to-End State Transitions', () => {
     expect(afterFlip.softStrokes[0].points[0].x).toBeCloseTo(afterRot.width - rotPt.x, 4);
     expect(afterFlip.softStrokes[0].points[0].y).toBeCloseTo(rotPt.y, 4);
   });
+
+  it('computes accurate Left-Handed C2C diagonals and motif-scaled Granny yarn consumption', () => {
+    const palette = createInitialUserPalette();
+    const baseGrid = createKuromiGridPreset();
+    // Paint bottom-left cell red and bottom-right cell blue to verify C2C starting corner
+    const cells = [...baseGrid.cells];
+    cells[(baseGrid.height - 1) * baseGrid.width + 0] = '#EF4444';
+    cells[(baseGrid.height - 1) * baseGrid.width + (baseGrid.width - 1)] = '#2563EB';
+
+    const rhC2C = generateC2CInstructions(
+      { ...baseGrid, cells, settings: { ...baseGrid.settings, leftHanded: false } },
+      palette,
+      'ar'
+    );
+    const lhC2C = generateC2CInstructions(
+      { ...baseGrid, cells, settings: { ...baseGrid.settings, leftHanded: true } },
+      palette,
+      'ar'
+    );
+    expect(rhC2C[0].runs[0].hex).toBe('#2563EB');
+    expect(rhC2C[0].direction).toBe('RTL');
+    expect(lhC2C[0].runs[0].hex).toBe('#EF4444');
+    expect(lhC2C[0].direction).toBe('LTR');
+
+    const classic = estimateGrannyYarnUsage({ ...createClassicGrannyPreset(), motifStyle: 'classic' });
+    const hex = estimateGrannyYarnUsage({ ...createClassicGrannyPreset(), motifStyle: 'hexagon' });
+    expect(hex.totalMeters).toBeGreaterThan(classic.totalMeters);
+  });
 });

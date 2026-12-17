@@ -74,16 +74,17 @@ export function generateC2CInstructions(
   palette: UniversalColor[],
   lang: Language
 ): WrittenRowInstruction[] {
-  const { width, height, cells, backgroundColor } = grid;
+  const { width, height, cells, backgroundColor, settings } = grid;
   const totalDiags = width + height - 1;
   const result: WrittenRowInstruction[] = [];
+  const lh = Boolean(settings.leftHanded);
 
   for (let d = 0; d < totalDiags; d++) {
     const coords: [number, number][] = [];
     for (let r = 0; r <= d; r++) {
       const c = d - r;
       if (c < width && r < height) {
-        const x = width - 1 - c;
+        const x = lh ? c : width - 1 - c;
         const y = height - 1 - r;
         coords.push([x, y]);
       }
@@ -100,10 +101,12 @@ export function generateC2CInstructions(
       }
     }
 
+    const isEven = d % 2 === 0;
+    const readRTL = lh ? !isEven : isEven;
     result.push({
       rowNumber: d + 1,
-      direction: d % 2 === 0 ? 'RTL' : 'LTR',
-      side: d % 2 === 0 ? 'RS' : 'WS',
+      direction: readRTL ? 'RTL' : 'LTR',
+      side: isEven ? 'RS' : 'WS',
       runs,
     });
   }

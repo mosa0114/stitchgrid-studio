@@ -842,24 +842,34 @@ export const PixelStudio: React.FC = () => {
     setIsDrawing(false);
 
     if (activeTool === 'softBrush' && activeSoftPoints.length > 0) {
-      addSoftStroke({
-        id: `soft_${Date.now()}`,
+      const baseId = `soft_${Date.now()}`;
+      const baseStroke = {
         color: activeColor,
         size: softBrushSize,
         opacity: softBrushOpacity,
         blur: softBrushBlur,
         zOrder: softBrushZOrder,
-        points: activeSoftPoints,
-      });
+      };
+      addSoftStroke({ ...baseStroke, id: baseId, points: activeSoftPoints });
       if (settings.mirrorX) {
         addSoftStroke({
-          id: `soft_${Date.now()}_mx`,
-          color: activeColor,
-          size: softBrushSize,
-          opacity: softBrushOpacity,
-          blur: softBrushBlur,
-          zOrder: softBrushZOrder,
+          ...baseStroke,
+          id: `${baseId}_mx`,
           points: activeSoftPoints.map((p) => ({ ...p, x: width - p.x })),
+        });
+      }
+      if (settings.mirrorY) {
+        addSoftStroke({
+          ...baseStroke,
+          id: `${baseId}_my`,
+          points: activeSoftPoints.map((p) => ({ ...p, y: height - p.y })),
+        });
+      }
+      if (settings.mirrorX && settings.mirrorY) {
+        addSoftStroke({
+          ...baseStroke,
+          id: `${baseId}_mxy`,
+          points: activeSoftPoints.map((p) => ({ ...p, x: width - p.x, y: height - p.y })),
         });
       }
       setActiveSoftPoints([]);

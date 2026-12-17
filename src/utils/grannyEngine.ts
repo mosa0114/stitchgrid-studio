@@ -168,13 +168,21 @@ export function estimateGrannyYarnUsage(project: GrannyProjectState): {
   };
 
   const wf = weightFactor[project.yarnWeight];
-  // Typical 5-round DK 12cm granny square uses ~24m total across all 5 rounds
+  const motifFactorMap: Record<GrannyProjectState['motifStyle'], number> = {
+    classic: 1.0,
+    solid: 1.18,
+    sunburst: 1.12,
+    flower: 1.15,
+    hexagon: 1.24,
+  };
+  const motifFactor = motifFactorMap[project.motifStyle] ?? 1.0;
+  // Typical 5-round DK 12cm classic granny square uses ~24m total across all 5 rounds
   const scaleFromSize = (project.squareSizeCm / 12) ** 1.75;
   const totalRoundWeights = Array.from({ length: project.roundsCount }, (_, r) => r + 1).reduce(
     (a, b) => a + b,
     0
   );
-  const metersPerFullSquare = 24 * scaleFromSize * wf.baseCmFactor;
+  const metersPerFullSquare = 24 * scaleFromSize * wf.baseCmFactor * motifFactor;
 
   const usageMap = new Map<string, { meters: number; count: number }>();
 
