@@ -56,6 +56,62 @@ export const ColorYarnPanel: React.FC = () => {
   const [tab, setTab] = useState<PanelTab>('picker');
   const [sliderMode, setSliderMode] = useState<SliderMode>('HSL');
   const [hexDraft, setHexDraft] = useState(activeColor);
+  const svPadRef = useRef<HTMLDivElement>(null);
+  const [draggingSv, setDraggingSv] = useState(false);
+
+  // Sync hexDraft when activeColor changes externally (eyedropper / swatch click)
+  React.useEffect(() => {
+    setHexDraft(activeColor);
+  }, [activeColor]);
+
+  // Convert activeColor to HSV (for intuitive 2D Saturation-Value touch square!)
+  const hsv = useMemo(() => {
+    const { r, g, b } = decomposeColor(activeColor);
+    const rn = r / 255;
+    const gn = g / 255;
+    const bn = b / 255;
+    const max = Math.max(rn, gn, bn);
+    const min = Math.min(rn, gn, bn);
+    const d = max - min;
+    let h = 0;
+    if (d !== 0) {
+      if (max === rn) h = ((gn - bn) / d) % 6;
+      else if (max === gn) h = (bn - rn) / d + 2;
+      else h = (rn - gn) / d + 4;
+      h = Math.round(h * 60);
+      if (h < 0) h += 360;
+    }
+    const s = max === 0 ? 0 : d / max;
+    const v = max;
+    return { h, s, v };
+  }, [activeColor]);
+
+  const hsvToHex = (h: number, s: number, v: number): string => {
+    const c = v * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = v - c;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) [r, g, b] = [c, x, 0];
+    else if (h < 120) [r, g, b] = [x, c, 0];
+    else if (h < 180) [r, g, b] = [0, c, x];
+    else if (h < 240) [r, g, b] = [0, x, c];
+    else if (h < 300) [r, g, b] = [x, 0, c];
+    else [r, g, b] = [c, 0, x];
+    return rgbToHex(
+      Math.round((r + m) * 255),
+      Math.round((g + m) * 255),
+      Math.round((b + m) * 255)
+    );
+  };
+
+  const updateSvFromPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = svPadRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const s = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const v = Math.max(0, Math.min(1, 1 - (e.clientY - rect.top) / rect.height));
+    handleSelectColor(hsvToHex(hsv.h, s, v));
+  };
 
   // Craft DB filter
   const [selectedBrand, setSelectedBrand] = useState<Exclude<CraftBrand, 'Custom'>>('Alize Cotton Gold');
@@ -255,19 +311,15 @@ export const ColorYarnPanel: React.FC = () => {
           <>
             {/* Active Color Hero Bar */}
             <div className="flex items-center gap-2.5 p-2 rounded-lg border border-[#D5DCE4] bg-[#F8FAFC]">
-              <label className="relative w-12 h-12 rounded-md border border-black/15 cursor-pointer shrink-0 overflow-hidden">
-                <input
-                  type="color"
-                  value={activeColor}
-                  onChange={(e) => handleSelectColor(e.target.value)}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
-                <div className="w-full h-full" style={{ backgroundColor: activeColor }} />
-              </label>
+              <div
+                className="w-11 h-11 rounded-md border border-black/15 shrink-0 shadow-2xs"
+                style={{ backgroundColor: activeColor }}
+              />
 
               <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex items-center gap-1">
                   <input
+                    dir="ltr"
                     type="text"
                     value={hexDraft}
                     onChange={(e) => {
@@ -277,7 +329,7 @@ export const ColorYarnPanel: React.FC = () => {
                       }
                     }}
                     onBlur={() => setHexDraft(activeColor)}
-                    className="w-24 px-1.5 py-0.5 text-xs font-mono-num font-semibold border border-[#CBD5E1] rounded bg-white text-[#1E293B]"
+                    className="w-24 px-1.5 py-0.5 text-xs font-mono-num font-semibold border border-[#CBD5E1] rounded bg-white text-[#1E293B] text-left"
                   />
                   <button
                     onClick={() => addToUserPalette({ hex: activeColor })}
@@ -303,13 +355,64 @@ export const ColorYarnPanel: React.FC = () => {
               </div>
             </div>
 
-            {/* Full Color Space Sliders: HSL / RGB / OKLCH */}
+            {/* Built-In Touch-Friendly 2D Saturation/Brightness Pad + Rainbow Hue Bar (strict LTR so zero RTL flip!) */}
+            <div dir="ltr" className="space-y-2 select-none" data-testid="sv-color-pad">
+              <div
+                ref={svPadRef}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  setDraggingSv(true);
+                  updateSvFromPointer(e);
+                }}
+                onPointerMove={(e) => {
+                  if (draggingSv) updateSvFromPointer(e);
+                }}
+                onPointerUp={() => setDraggingSv(false)}
+                className="relative w-full h-32 rounded-lg border border-black/15 overflow-hidden cursor-crosshair touch-none"
+                style={{
+                  backgroundColor: `hsl(${hsv.h}, 100%, 50%)`,
+                  backgroundImage:
+                    'linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent)',
+                }}
+              >
+                <div
+                  className="absolute w-4 h-4 -ml-2 -mt-2 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgba(0,0,0,0.65)] pointer-events-none"
+                  style={{
+                    left: `${hsv.s * 100}%`,
+                    top: `${(1 - hsv.v) * 100}%`,
+                    backgroundColor: activeColor,
+                  }}
+                />
+              </div>
+
+              {/* Direct LTR Rainbow Hue Bar synced with the 2D Pad */}
+              <div className="flex items-center gap-2">
+                <input
+                  dir="ltr"
+                  data-testid="hue-rainbow-slider"
+                  type="range"
+                  min={0}
+                  max={360}
+                  value={hsv.h}
+                  onChange={(e) =>
+                    handleSelectColor(hsvToHex(Number(e.target.value), Math.max(hsv.s, 0.05), Math.max(hsv.v, 0.1)))
+                  }
+                  className="w-full h-3.5 rounded-full appearance-none cursor-pointer accent-[#1E293B] border border-black/15"
+                  style={{
+                    background:
+                      'linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%)',
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Full Color Space Sliders: HSL / RGB / OKLCH (ALL strictly LTR so thumb matches exact gradient color!) */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-[#334155]">
                   {isAr ? 'ضبط اللون الدقيق' : 'Precision Sliders'}
                 </span>
-                <div className="flex bg-[#F1F5F9] rounded p-0.5 border border-[#E2E8F0]">
+                <div className="flex bg-[#F1F5F9] rounded p-0.5 border border-[#E2E8F0]" dir="ltr">
                   {(['HSL', 'RGB', 'OKLCH'] as SliderMode[]).map((sm) => (
                     <button
                       key={sm}
@@ -325,13 +428,13 @@ export const ColorYarnPanel: React.FC = () => {
               </div>
 
               {sliderMode === 'HSL' && (
-                <div className="space-y-1.5 text-[11px]">
+                <div className="space-y-1.5 text-[11px]" dir="ltr">
                   <SliderRow
                     label="H"
                     value={channels.h}
                     max={360}
                     suffix="°"
-                    gradient="linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)"
+                    gradient="linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%)"
                     onChange={(v) => handleSelectColor(hslToHex(v, channels.s, channels.l))}
                   />
                   <SliderRow
@@ -339,6 +442,7 @@ export const ColorYarnPanel: React.FC = () => {
                     value={channels.s}
                     max={100}
                     suffix="%"
+                    gradient={`linear-gradient(to right, hsl(${channels.h}, 0%, ${channels.l}%), hsl(${channels.h}, 100%, ${channels.l}%))`}
                     onChange={(v) => handleSelectColor(hslToHex(channels.h, v, channels.l))}
                   />
                   <SliderRow
@@ -346,47 +450,53 @@ export const ColorYarnPanel: React.FC = () => {
                     value={channels.l}
                     max={100}
                     suffix="%"
+                    gradient={`linear-gradient(to right, #000000, hsl(${channels.h}, ${channels.s}%, 50%), #ffffff)`}
                     onChange={(v) => handleSelectColor(hslToHex(channels.h, channels.s, v))}
                   />
                 </div>
               )}
 
               {sliderMode === 'RGB' && (
-                <div className="space-y-1.5 text-[11px]">
+                <div className="space-y-1.5 text-[11px]" dir="ltr">
                   <SliderRow
                     label="R"
                     value={channels.r}
                     max={255}
+                    gradient={`linear-gradient(to right, rgb(0,${channels.g},${channels.b}), rgb(255,${channels.g},${channels.b}))`}
                     onChange={(v) => handleSelectColor(rgbToHex(v, channels.g, channels.b))}
                   />
                   <SliderRow
                     label="G"
                     value={channels.g}
                     max={255}
+                    gradient={`linear-gradient(to right, rgb(${channels.r},0,${channels.b}), rgb(${channels.r},255,${channels.b}))`}
                     onChange={(v) => handleSelectColor(rgbToHex(channels.r, v, channels.b))}
                   />
                   <SliderRow
                     label="B"
                     value={channels.b}
                     max={255}
+                    gradient={`linear-gradient(to right, rgb(${channels.r},${channels.g},0), rgb(${channels.r},${channels.g},255))`}
                     onChange={(v) => handleSelectColor(rgbToHex(channels.r, channels.g, v))}
                   />
                 </div>
               )}
 
               {sliderMode === 'OKLCH' && (
-                <div className="space-y-1.5 text-[11px]">
+                <div className="space-y-1.5 text-[11px]" dir="ltr">
                   <SliderRow
                     label="L"
                     value={Math.round(channels.okL * 100)}
                     max={100}
                     suffix="%"
+                    gradient="linear-gradient(to right, #000000, #888888, #ffffff)"
                     onChange={(v) => handleSelectColor(oklchToHex(v / 100, channels.okC, channels.okH))}
                   />
                   <SliderRow
                     label="C"
                     value={Math.round(channels.okC * 100)}
                     max={37}
+                    gradient={`linear-gradient(to right, ${oklchToHex(channels.okL, 0, channels.okH)}, ${oklchToHex(channels.okL, 0.3, channels.okH)})`}
                     onChange={(v) => handleSelectColor(oklchToHex(channels.okL, v / 100, channels.okH))}
                   />
                   <SliderRow
@@ -394,6 +504,7 @@ export const ColorYarnPanel: React.FC = () => {
                     value={channels.okH}
                     max={360}
                     suffix="°"
+                    gradient="linear-gradient(to right, #ff0055, #ff8800, #aaff00, #00dd88, #0099ff, #8844ff, #ff0055)"
                     onChange={(v) => handleSelectColor(oklchToHex(channels.okL, channels.okC, v))}
                   />
                 </div>
@@ -811,18 +922,19 @@ const SliderRow: React.FC<{
   gradient?: string;
   onChange: (val: number) => void;
 }> = ({ label, value, max, suffix = '', gradient, onChange }) => (
-  <div className="flex items-center gap-2">
-    <span className="w-4 font-mono-num font-semibold text-[#52637A]">{label}</span>
+  <div dir="ltr" className="flex items-center gap-2">
+    <span className="w-4 font-mono-num font-semibold text-[#52637A] text-left">{label}</span>
     <input
+      dir="ltr"
       type="range"
       min={0}
       max={max}
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
-      className="flex-1 h-2 rounded-lg appearance-none cursor-pointer accent-[#2563EB]"
+      className="flex-1 h-2.5 rounded-lg appearance-none cursor-pointer accent-[#2563EB] border border-black/10"
       style={gradient ? { background: gradient } : { background: '#E2E8F0' }}
     />
-    <span className="w-9 text-end font-mono-num text-[#334155]">
+    <span className="w-9 text-right font-mono-num text-[#334155]">
       {value}
       {suffix}
     </span>
