@@ -51,7 +51,7 @@ export const ComplianceModal: React.FC = () => {
                 {isAr ? 'الخصوصية، المعايير، والتراخيص المفتوحة' : 'Privacy, Standards & Open-Source Licenses'}
               </h2>
               <p className="text-[11px] text-[#52637A]">
-                {isAr ? 'غرزة وبكسل — متوافق مع معايير الخصوصية والويب وCYC' : 'StitchGrid Studio — Local-First Privacy, WCAG & CYC Compliant'}
+                {isAr ? 'E∞M — متوافق مع معايير الخصوصية والويب وCYC' : 'E∞M — Local-First Privacy, WCAG & CYC Compliant'}
               </p>
             </div>
           </div>
@@ -73,8 +73,8 @@ export const ComplianceModal: React.FC = () => {
             </h3>
             <p>
               {isAr
-                ? 'تعمل منصة غرزة وبكسل بالكامل محلياً داخل متصفحك وجهازك عبر قاعدة بيانات IndexedDB. لا يتم رفع صورك أو باتروناتك أو خيوطك إلى أي خادم خارجي، ولا نجمع أي بيانات شخصية أو ملفات تتبع إعلانية. لك كامل الملكية الفكرية لكل باترون أو صورة أو ملف PDF تُنشئه وتصدّره.'
-                : 'StitchGrid Studio runs 100% locally inside your browser via IndexedDB. Your images, patterns, and yarn stashes are never uploaded to external servers, and zero personal tracking or ad telemetry is collected. You retain 100% ownership of all exported patterns.'}
+                ? 'تعمل منصة E∞M بالكامل محلياً داخل متصفحك وجهازك عبر قاعدة بيانات IndexedDB. لا يتم رفع صورك أو باتروناتك أو خيوطك إلى أي خادم خارجي، ولا نجمع أي بيانات شخصية أو ملفات تتبع إعلانية. لك كامل الملكية الفكرية لكل باترون أو صورة أو ملف PDF تُنشئه وتصدّره.'
+                : 'E∞M runs 100% locally inside your browser via IndexedDB. Your images, patterns, and yarn stashes are never uploaded to external servers, and zero personal tracking or ad telemetry is collected. You retain 100% ownership of all exported patterns.'}
             </p>
           </section>
 

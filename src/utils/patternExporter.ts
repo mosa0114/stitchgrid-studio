@@ -358,7 +358,7 @@ export function downloadPixelPNG(
 export function downloadSocialPatternCardPNG(
   grid: PixelGridState,
   palette: UniversalColor[],
-  title = 'StitchGrid Studio',
+  title = 'E∞M',
   lang: Language = 'ar'
 ) {
   const W = 1080;
@@ -386,7 +386,7 @@ export function downloadSocialPatternCardPNG(
 
   ctx.fillStyle = '#52637A';
   ctx.font = '500 22px "IBM Plex Mono", "IBM Plex Sans Arabic", sans-serif';
-  ctx.fillText(`${grid.width} × ${grid.height} · StitchGrid Studio`, W / 2, 158);
+  ctx.fillText(`${grid.width} × ${grid.height} · E∞M`, W / 2, 158);
 
   // Center Chart Preview
   const chartCanvas = exportPixelGridToCanvas(grid, palette, 28);
@@ -431,7 +431,7 @@ export function downloadSocialPatternCardPNG(
   ctx.fillStyle = '#2563EB';
   ctx.font = '600 20px "IBM Plex Sans Arabic", sans-serif';
   ctx.fillText(
-    lang === 'ar' ? 'صُمّم عبر منصة غرزة وبكسل — StitchGrid Studio' : 'Designed with StitchGrid Studio',
+    lang === 'ar' ? 'صُمّم عبر منصة E∞M' : 'Designed with E∞M',
     W / 2,
     H - 72
   );
@@ -445,7 +445,7 @@ export function downloadSocialPatternCardPNG(
 export async function downloadPixelPDF(
   grid: PixelGridState,
   palette: UniversalColor[],
-  title = 'StitchGrid Pattern',
+  title = 'E∞M Pattern',
   lang: Language = 'ar'
 ) {
   // P0 FIX: Lazy dynamic import of jsPDF so initial mobile bundle drops ~629 kB!

@@ -11,12 +11,12 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'غرزة وبكسل — StitchGrid Studio',
-        short_name: 'غرزة وبكسل',
+        name: 'E∞M',
+        short_name: 'E∞M',
         description:
-          'استوديو شامل لباترونات الشبكة والبكسل والفرشاة الناعمة ومربعات الجراني ورموز الكروشيه',
-        theme_color: '#1E293B',
-        background_color: '#ECEFF3',
+          'E∞M — استوديو شامل لباترونات الشبكة والبكسل والفرشاة الناعمة ومربعات الجراني ورموز الكروشيه',
+        theme_color: '#991B1B',
+        background_color: '#1A060A',
         display: 'standalone',
         start_url: './',
         scope: './',

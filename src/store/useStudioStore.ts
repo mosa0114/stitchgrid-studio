@@ -251,7 +251,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   lang: 'ar',
   mode: 'pixel',
   projectKey: 'default_project',
-  projectTitle: 'غرزة وبكسل — مشروعي',
+  projectTitle: 'E∞M — مشروعي',
   savedProjects: [],
   trashedProjects: [],
   myYarnStash: [],

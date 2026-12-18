@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import {
   X,
-  HelpCircle,
   Sparkles,
   Hand,
   LayoutGrid,
@@ -10,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
+import { BrandLogoEIM } from './BrandLogoEIM';
 
 export const HelpGuideModal: React.FC = () => {
   const { lang, helpModalOpen, setHelpModalOpen, setComplianceModalOpen } = useStudioStore();
@@ -80,12 +80,10 @@ export const HelpGuideModal: React.FC = () => {
       >
         <div className="px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
-              <HelpCircle className="w-4 h-4" />
-            </div>
+            <BrandLogoEIM className="w-8 h-8 rounded-lg shrink-0" />
             <div>
               <h2 className="text-sm font-bold text-[#1E293B]">
-                {isAr ? 'دليل الاستخدام السريع — غرزة وبكسل' : 'Quick Start Guide — StitchGrid Studio'}
+                {isAr ? 'دليل الاستخدام السريع — E∞M' : 'Quick Start Guide — E∞M'}
               </h2>
               <p className="text-[11px] text-[#52637A]">
                 {isAr ? 'كل ما تحتاجه للإبداع في 30 ثانية' : 'Master all 4 studios in 30 seconds'}

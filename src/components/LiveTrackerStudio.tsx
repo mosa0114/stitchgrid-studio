@@ -129,7 +129,7 @@ export const LiveTrackerStudio: React.FC = () => {
 
   const buildFullWrittenText = () => {
     const lines: string[] = [
-      `${projectTitle} — StitchGrid Studio`,
+      `${projectTitle} — E∞M`,
       '='.repeat(40),
     ];
     if (trackerSource === 'granny' && activeVariant) {
