@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Eye, Undo2, Hand, Pencil } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Eye, Undo2, Hand, Pencil, RefreshCw } from 'lucide-react';
 import { useStudioStore } from './store/useStudioStore';
 import { TopBar } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -46,6 +46,52 @@ export const App: React.FC = () => {
   } = useStudioStore();
   const grannySvgRef = useRef<SVGSVGElement | null>(null);
   const symbolsSvgRef = useRef<SVGSVGElement | null>(null);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+
+  // Instant PWA Service Worker update check on launch & app resume (keeps all IndexedDB projects 100% safe!)
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    let refreshing = false;
+
+    const checkForUpdates = () => {
+      navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => {
+          if (!reg) return;
+          if (reg.waiting) setUpdateAvailable(true);
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', () => {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                setUpdateAvailable(true);
+              }
+            });
+          });
+          reg.update().catch(() => {});
+        })
+        .catch(() => {});
+    };
+
+    const onControllerChange = () => {
+      if (refreshing) return;
+      refreshing = true;
+      flushSyncRecovery();
+      window.location.reload();
+    };
+
+    const onResume = () => {
+      if (document.visibilityState === 'visible') checkForUpdates();
+    };
+
+    checkForUpdates();
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    document.addEventListener('visibilitychange', onResume);
+    return () => {
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      document.removeEventListener('visibilitychange', onResume);
+    };
+  }, [flushSyncRecovery]);
 
   useEffect(() => {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
@@ -174,6 +220,35 @@ export const App: React.FC = () => {
   return (
     <div className="h-[100dvh] w-screen flex flex-col overflow-hidden bg-[#ECEFF3] text-[#1E293B]">
       {!zenMode && <TopBar grannySvgRef={grannySvgRef} symbolsSvgRef={symbolsSvgRef} />}
+
+      {/* Instant 1-Tap PWA Update Banner whenever a new E∞M release is ready */}
+      {updateAvailable && (
+        <div
+          role="status"
+          className="bg-[#991B1B] text-white px-3 py-1.5 flex items-center justify-center gap-3 text-xs font-medium shrink-0 z-40"
+        >
+          <span>
+            {isAr
+              ? 'يتوفر تحديث جديد لتطبيق E∞M — مشاريعك محفوظة بأمان'
+              : 'A new E∞M update is ready — your projects are safe'}
+          </span>
+          <button
+            onClick={() => {
+              flushSyncRecovery();
+              navigator.serviceWorker
+                .getRegistration()
+                .then((reg) => {
+                  if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                })
+                .finally(() => window.location.reload());
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-[#991B1B] font-bold hover:bg-[#FEE2E2] cursor-pointer"
+          >
+            <RefreshCw className="w-3 h-3" />
+            <span>{isAr ? 'تحديث الآن' : 'Update Now'}</span>
+          </button>
+        </div>
+      )}
 
       {/* Minimal Floating Pill when UI is Hidden (Zen Full-Canvas Mode on Phone & PC!) */}
       {zenMode && (
