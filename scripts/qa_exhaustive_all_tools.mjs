@@ -122,9 +122,12 @@ try {
   if (!box) throw new Error('Canvas boundingBox missing');
   const cellPt = (fx, fy) => ({ x: box.x + box.width * fx, y: box.y + box.height * fy });
 
-  // 1.2 Pencil + Mirror X
+  // 1.2 Pencil + Brush Sizes (1x1, 2x2, 3x3) + Mirror X
   const beforeDraw = await getCanvasHash();
   await page.click('[data-testid="tool-pencil"]');
+  await page.click('[data-testid="brush-size-2"]');
+  await page.click('[data-testid="brush-size-3"]');
+  await page.click('[data-testid="brush-size-1"]');
   await page.locator('button:has-text("أفقي")').first().click();
   const p1 = cellPt(0.25, 0.25);
   const p2 = cellPt(0.35, 0.35);
@@ -209,6 +212,9 @@ try {
   await page.waitForSelector('[data-testid="copy-selection-btn"]');
   await page.waitForSelector('[data-testid="cut-selection-btn"]');
   await page.waitForSelector('[data-testid="clear-selection-btn"]');
+  await page.click('[data-testid="flip-selection-h-btn"]');
+  await page.click('[data-testid="flip-selection-v-btn"]');
+  await page.click('[data-testid="rotate-selection-90-btn"]');
   await page.click('[data-testid="copy-selection-btn"]');
   const beforePaste = await getCanvasHash();
   const pasteTarget = cellPt(0.55, 0.55);
@@ -272,7 +278,11 @@ try {
   }
   pass('All 4 Craft Preview Modes (Grid, Cross-Stitch, Perler, Clean)');
 
-  // 1.9 Undo / Redo keyboard shortcuts
+  // 1.9 Undo / Redo keyboard shortcuts + Live Tile Repeat (2x2 / 3x3)
+  await page.click('[data-testid="tile-repeat-2"]');
+  await page.click('[data-testid="tile-repeat-3"]');
+  await page.click('[data-testid="tile-repeat-1"]');
+  pass('Live Seamless Tile Repeat Preview (1×1, 2×2, 3×3)');
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+y');
   pass('Pixel Studio Undo & Redo');
@@ -375,6 +385,39 @@ try {
   ]);
   pass('Multi-Page Arabic PDF Export (Lazy-Loaded)', pdfDl.suggestedFilename());
 
+  // 3.1 v2.0.0 Product Mockups Studio (5 Real Products + Textures + PNG Export!)
+  await page.click('[data-testid="open-mockup-modal-btn"]');
+  await page.waitForSelector('[data-testid="product-mockup-modal"]');
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(OUT_DIR, 'qa_v2_01_mockup_tote.png') });
+  for (const prod of ['pillow', 'sweater', 'beanie', 'blanket']) {
+    await page.click(`[data-testid="mockup-product-${prod}"]`);
+    await page.waitForTimeout(80);
+  }
+  await page.click('[data-testid="mockup-product-sweater"]');
+  await page.click('[data-testid="mockup-texture-knit"]');
+  await page.click('[data-testid="mockup-repeat-band"]');
+  await page.waitForTimeout(120);
+  await page.screenshot({ path: path.join(OUT_DIR, 'qa_v2_02_mockup_sweater.png') });
+  const [mockupDl] = await Promise.all([
+    page.waitForEvent('download', { timeout: 8000 }),
+    page.click('[data-testid="export-mockup-png-btn"]'),
+  ]);
+  pass('Product Mockups Studio (5 Garments + Knit/Crochet Textures + PNG)', mockupDl.suggestedFilename());
+  await page.keyboard.press('Escape');
+
+  // 3.2 v2.0.0 Share Pattern Link & Local Offline QR Code + Live Incoming #share= Import!
+  await page.click('[data-testid="export-menu-btn"]');
+  await page.click('[data-testid="open-share-from-menu-btn"]');
+  await page.waitForSelector('[data-testid="share-pattern-modal"]');
+  await page.waitForSelector('[data-testid="share-qr-image"]');
+  const generatedShareUrl = await page.locator('[data-testid="share-url-input"]').inputValue();
+  await page.screenshot({ path: path.join(OUT_DIR, 'qa_v2_03_share_qr_modal.png') });
+  await page.keyboard.press('Escape');
+  generatedShareUrl.includes('#share=')
+    ? pass('Zero-Server Share Link & Offline QR Code Modal', `URL len=${generatedShareUrl.length}`)
+    : fail('Share Link Generation', `Got: ${generatedShareUrl}`);
+
   // =========================================================================
   // PART 4: GRANNY SQUARE & BLANKET STUDIO
   // =========================================================================
@@ -444,6 +487,11 @@ try {
   const plusBtn = page.locator('main button:has-text("+1")').first();
   if (await plusBtn.isVisible()) await plusBtn.click();
   await page.keyboard.press('Space');
+  await page.click('[data-testid="wake-lock-toggle-btn"]');
+  const statsVisible = await page.locator('[data-testid="tracker-stitch-stats"]').isVisible();
+  statsVisible
+    ? pass('Live Tracker Wake Lock Toggle & Remaining/Done Stitch Stats')
+    : fail('Live Tracker Stitch Stats', 'tracker-stitch-stats not visible');
   await page.screenshot({ path: path.join(OUT_DIR, 'qa_04_tracker_desktop.png') });
   pass('Live Tracker (Tapestry/C2C/Granny, Stitch Counter & Space Shortcut)');
 
@@ -471,12 +519,28 @@ try {
   await page.waitForSelector('[data-testid="toggle-zen-mode-btn"]');
   pass('Desktop Collapsible Sidebars & Zen Full-Canvas Mode');
 
-  // Database modal + Crash Recovery reload test
+  // Database modal + Collections tag/filter + Crash Recovery reload test
   await page.click('[data-testid="open-db-modal-btn"]');
   await page.waitForSelector('[data-testid="database-modal"]');
+  await page.selectOption('[data-testid="project-collection-select"]', 'bags');
+  await page.click('[data-testid="filter-collection-bags"]');
+  await page.click('[data-testid="filter-collection-all"]');
+  pass('Database Project Collections Tagging & Filtering');
   await page.click('[data-testid="db-tab-trash"]');
   await page.click('[data-testid="db-tab-active"]');
   await page.keyboard.press('Escape');
+
+  // Test opening an incoming #share= URL in a fresh tab!
+  const sharePage = await context.newPage();
+  await sharePage.goto(generatedShareUrl, { waitUntil: 'networkidle' });
+  await sharePage.waitForSelector('[data-testid="incoming-share-banner"]');
+  await sharePage.click('[data-testid="accept-shared-pattern-btn"]');
+  await sharePage.waitForTimeout(250);
+  const bannerGone = (await sharePage.locator('[data-testid="incoming-share-banner"]').count()) === 0;
+  bannerGone
+    ? pass('Incoming #share= Pattern Link Safe Non-Destructive Import')
+    : fail('Incoming Share Link Import', 'Banner stayed visible');
+  await sharePage.close();
 
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector('[data-testid="pixel-canvas"]');

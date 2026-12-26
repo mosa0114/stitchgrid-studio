@@ -22,6 +22,8 @@ import {
   PanelRight,
   Maximize2,
   HelpCircle,
+  Shirt,
+  Share2,
 } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
 import { StudioMode } from '../types/studio';
@@ -53,6 +55,8 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
     setDbModalOpen,
     setComplianceModalOpen,
     setHelpModalOpen,
+    setMockupModalOpen,
+    setShareModalOpen,
     mobileColorDrawerOpen,
     setMobileColorDrawerOpen,
     desktopToolsOpen,
@@ -301,6 +305,28 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
                 >
                   <FileImage className="w-4 h-4 text-[#D97706]" />
                   <span>{isAr ? 'تصدير بطاقة عرض سوشيال ميديا PNG' : 'Export Social Pattern Card PNG'}</span>
+                </button>
+                <button
+                  data-testid="open-mockup-from-menu-btn"
+                  onClick={() => {
+                    setMockupModalOpen(true);
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#FEF2F2] text-[#991B1B] font-semibold cursor-pointer"
+                >
+                  <Shirt className="w-4 h-4 text-[#991B1B]" />
+                  <span>{isAr ? 'معاينة على منتج حقيقي (شنطة/كنزة...)' : 'Preview on Real Product (Bag/Sweater)'}</span>
+                </button>
+                <button
+                  data-testid="open-share-from-menu-btn"
+                  onClick={() => {
+                    setShareModalOpen(true);
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#EFF6FF] text-[#1D4ED8] font-semibold cursor-pointer"
+                >
+                  <Share2 className="w-4 h-4 text-[#2563EB]" />
+                  <span>{isAr ? 'مشاركة الباترون برابط مباشر أو QR' : 'Share Pattern via Direct Link / QR'}</span>
                 </button>
                 <button
                   onClick={() => {

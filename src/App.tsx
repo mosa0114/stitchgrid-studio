@@ -12,6 +12,9 @@ import { NewProjectModal } from './components/NewProjectModal';
 import { DatabaseProjectsModal } from './components/DatabaseProjectsModal';
 import { ComplianceModal } from './components/ComplianceModal';
 import { HelpGuideModal } from './components/HelpGuideModal';
+import { ProductMockupModal } from './components/ProductMockupModal';
+import { SharePatternModal } from './components/SharePatternModal';
+import { DecodedSharedPattern, decodeSharePayload } from './utils/shareEngine';
 
 export const App: React.FC = () => {
   const {
@@ -43,10 +46,25 @@ export const App: React.FC = () => {
     hydrateFromDatabase,
     saveCurrentProject,
     flushSyncRecovery,
+    importSharedPattern,
   } = useStudioStore();
   const grannySvgRef = useRef<SVGSVGElement | null>(null);
   const symbolsSvgRef = useRef<SVGSVGElement | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [incomingShare, setIncomingShare] = useState<DecodedSharedPattern | null>(null);
+
+  // Safely detect incoming #share= pattern links without overwriting user's active project!
+  useEffect(() => {
+    const checkHash = () => {
+      const h = window.location.hash || '';
+      if (!h.startsWith('#share=')) return;
+      const decoded = decodeSharePayload(h.slice('#share='.length));
+      if (decoded) setIncomingShare(decoded);
+    };
+    checkHash();
+    window.addEventListener('hashchange', checkHash);
+    return () => window.removeEventListener('hashchange', checkHash);
+  }, []);
 
   // Instant PWA Service Worker update check on launch & app resume (keeps all IndexedDB projects 100% safe!)
   useEffect(() => {
@@ -250,6 +268,46 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      {/* Incoming Shared Pattern Banner (non-destructive: opens as a new saved project!) */}
+      {incomingShare && (
+        <div
+          data-testid="incoming-share-banner"
+          className="bg-[#1E293B] text-white px-3 py-2 flex flex-wrap items-center justify-center gap-2.5 text-xs shrink-0 z-40"
+        >
+          <span>
+            {isAr
+              ? `استلمت باترون مشترك: "${incomingShare.title}" (${incomingShare.width}×${incomingShare.height})`
+              : `Incoming shared pattern: "${incomingShare.title}" (${incomingShare.width}×${incomingShare.height})`}
+          </span>
+          <button
+            data-testid="accept-shared-pattern-btn"
+            onClick={async () => {
+              await importSharedPattern(
+                incomingShare.title,
+                incomingShare.width,
+                incomingShare.height,
+                incomingShare.cells,
+                incomingShare.backgroundColor
+              );
+              setIncomingShare(null);
+              window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            }}
+            className="px-2.5 py-0.5 rounded-full bg-[#10B981] hover:bg-[#059669] text-white font-bold cursor-pointer"
+          >
+            {isAr ? 'فتح كمشروع جديد' : 'Open as New Project'}
+          </button>
+          <button
+            onClick={() => {
+              setIncomingShare(null);
+              window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            }}
+            className="px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+          >
+            {isAr ? 'تجاهل' : 'Dismiss'}
+          </button>
+        </div>
+      )}
+
       {/* Minimal Floating Pill when UI is Hidden (Zen Full-Canvas Mode on Phone & PC!) */}
       {zenMode && (
         <div
@@ -309,6 +367,8 @@ export const App: React.FC = () => {
       <DatabaseProjectsModal />
       <ComplianceModal />
       <HelpGuideModal />
+      <ProductMockupModal />
+      <SharePatternModal />
     </div>
   );
 };

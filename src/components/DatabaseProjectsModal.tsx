@@ -15,6 +15,16 @@ import {
 import { useStudioStore } from '../store/useStudioStore';
 import { exportFullDatabaseJSON, importFullDatabaseJSON } from '../db/projectDb';
 
+const COLLECTIONS: { id: string; ar: string; en: string }[] = [
+  { id: '', ar: 'الكل / عام', en: 'All / General' },
+  { id: 'bags', ar: 'شنط', en: 'Bags' },
+  { id: 'blankets', ar: 'بطاطين', en: 'Blankets' },
+  { id: 'characters', ar: 'شخصيات', en: 'Characters' },
+  { id: 'wearables', ar: 'ملابس', en: 'Wearables' },
+  { id: 'embroidery', ar: 'تطريز وخرز', en: 'Embroidery' },
+  { id: 'shared', ar: 'مُستَورد مشترك', en: 'Shared' },
+];
+
 export const DatabaseProjectsModal: React.FC = () => {
   const {
     lang,
@@ -24,6 +34,8 @@ export const DatabaseProjectsModal: React.FC = () => {
     projectKey,
     projectTitle,
     setProjectTitle,
+    projectCollection,
+    setProjectCollection,
     savedProjects,
     trashedProjects,
     storageInfo,
@@ -41,6 +53,7 @@ export const DatabaseProjectsModal: React.FC = () => {
   const backupInputRef = useRef<HTMLInputElement>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'active' | 'trash'>('active');
+  const [filterCollection, setFilterCollection] = useState<string>('');
 
   useEffect(() => {
     if (!dbModalOpen) return;
@@ -158,6 +171,19 @@ export const DatabaseProjectsModal: React.FC = () => {
               className="flex-1 min-w-44 px-3 py-1.5 text-xs font-semibold border border-[#CBD5E1] rounded-lg"
               placeholder={isAr ? 'اسم المشروع الحالي...' : 'Current project title...'}
             />
+            <select
+              data-testid="project-collection-select"
+              value={projectCollection}
+              onChange={(e) => setProjectCollection(e.target.value)}
+              className="px-2 py-1.5 text-xs border border-[#CBD5E1] rounded-lg bg-white text-[#334155]"
+              title={isAr ? 'تصنيف المشروع الحالي' : 'Current Project Collection'}
+            >
+              {COLLECTIONS.map((col) => (
+                <option key={col.id} value={col.id}>
+                  {isAr ? col.ar : col.en}
+                </option>
+              ))}
+            </select>
             <button
               onClick={async () => {
                 await saveCurrentProject();
@@ -229,6 +255,26 @@ export const DatabaseProjectsModal: React.FC = () => {
             </div>
           </div>
 
+          {/* Collection Filter Chips */}
+          {activeTab === 'active' && (
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+              {COLLECTIONS.map((col) => (
+                <button
+                  key={col.id || 'all'}
+                  data-testid={`filter-collection-${col.id || 'all'}`}
+                  onClick={() => setFilterCollection(col.id)}
+                  className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold shrink-0 cursor-pointer ${
+                    filterCollection === col.id
+                      ? 'bg-[#991B1B] text-white border-[#991B1B]'
+                      : 'bg-white text-[#475569] border-[#CBD5E1] hover:bg-[#F8FAFC]'
+                  }`}
+                >
+                  {isAr ? col.ar : col.en}
+                </button>
+              ))}
+            </div>
+          )}
+
           {statusMsg && (
             <div className="text-[11px] text-[#0F766E] font-semibold flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
@@ -246,8 +292,11 @@ export const DatabaseProjectsModal: React.FC = () => {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {savedProjects.map((p) => {
+                {savedProjects
+                  .filter((p) => !filterCollection || (p.collection || '') === filterCollection)
+                  .map((p) => {
                   const isActive = p.projectKey === projectKey;
+                  const colLabel = COLLECTIONS.find((c) => c.id && c.id === p.collection);
                   return (
                     <div
                       key={p.projectKey}
@@ -278,9 +327,16 @@ export const DatabaseProjectsModal: React.FC = () => {
 
                       <div className="flex-1 min-w-0">
                         <div className="text-xs font-bold text-[#1E293B] truncate">{p.title}</div>
-                        <div className="text-[10px] font-mono-num text-[#52637A] mt-0.5">
-                          {p.width} × {p.height} ·{' '}
-                          {new Date(p.updatedAt).toLocaleDateString(isAr ? 'ar' : 'en')}
+                        <div className="text-[10px] font-mono-num text-[#52637A] mt-0.5 flex items-center gap-1.5 flex-wrap">
+                          <span>
+                            {p.width} × {p.height} ·{' '}
+                            {new Date(p.updatedAt).toLocaleDateString(isAr ? 'ar' : 'en')}
+                          </span>
+                          {colLabel && (
+                            <span className="px-1.5 py-0.2 rounded bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] text-[9px] font-sans font-semibold">
+                              {isAr ? colLabel.ar : colLabel.en}
+                            </span>
+                          )}
                         </div>
                         {isActive && (
                           <div className="flex items-center gap-1.5 flex-wrap mt-1">

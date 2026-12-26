@@ -34,12 +34,19 @@ import {
   Copy,
   Scissors,
   ClipboardPaste,
+  Shirt,
 } from 'lucide-react';
 import { getStroke } from 'perfect-freehand';
 import { useStudioStore } from '../store/useStudioStore';
 import { GridPreviewStyle, PixelTool, SoftStroke, SoftStrokePoint } from '../types/studio';
 import { PixelTemplateId } from '../data/presets';
 import { getContrastingInk } from '../utils/colorEngine';
+import {
+  expandBrushPoints,
+  flipRegionHorizontal,
+  flipRegionVertical,
+  rotateRegion90CW,
+} from '../utils/pixelTransforms';
 
 function bresenhamLine(x0: number, y0: number, x1: number, y1: number): [number, number][] {
   const pts: [number, number][] = [];
@@ -111,11 +118,14 @@ export const PixelStudio: React.FC = () => {
     setActiveColor,
     activeTool,
     setActiveTool,
+    pixelBrushSize,
+    setPixelBrushSize,
     softBrushSize,
     softBrushOpacity,
     softBrushBlur,
     softBrushZOrder,
     setSoftBrushConfig,
+    setMockupModalOpen,
     pixelGrid,
     userPalette,
     pushUndoSnapshot,
@@ -148,6 +158,7 @@ export const PixelStudio: React.FC = () => {
   const [refImgLoadedVersion, setRefImgLoadedVersion] = useState(0);
   const [stampText, setStampText] = useState('');
   const [showMiniPreview, setShowMiniPreview] = useState(true);
+  const [tileRepeat, setTileRepeat] = useState<1 | 2 | 3>(1);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [zoom, setZoom] = useState(22); // px per cell
@@ -597,13 +608,16 @@ export const PixelStudio: React.FC = () => {
         );
         ctx.restore();
       } else {
+        const isBrushTool = activeTool === 'pencil' || activeTool === 'eraser';
+        const bs = isBrushTool ? pixelBrushSize : 1;
+        const startOffset = bs === 3 ? -1 : 0;
         ctx.strokeStyle = '#2563EB';
         ctx.lineWidth = 2;
         ctx.strokeRect(
-          margin + hoverCell.x * cellW + 1,
-          margin + hoverCell.y * cellH + 1,
-          cellW - 2,
-          cellH - 2
+          margin + (hoverCell.x + startOffset) * cellW + 1,
+          margin + (hoverCell.y + startOffset) * cellH + 1,
+          bs * cellW - 2,
+          bs * cellH - 2
         );
       }
     }
@@ -625,6 +639,7 @@ export const PixelStudio: React.FC = () => {
     shapePreview,
     activeColor,
     activeTool,
+    pixelBrushSize,
     activeSoftPoints,
     softBrushSize,
     softBrushOpacity,
@@ -637,39 +652,57 @@ export const PixelStudio: React.FC = () => {
     clipboardRegion,
   ]);
 
-  // Render Live 1:1 Mini-Preview (Actual Look without Grid Lines — like Aseprite / Stitch Fiddle!)
+  // Render Live 1:1 or Seamless Tile Repeat (2×2 / 3×3) Mini-Preview!
   useEffect(() => {
     const mc = miniCanvasRef.current;
     if (!mc || !showMiniPreview) return;
-    const scale = Math.max(2, Math.min(5, Math.floor(110 / Math.max(width, height))));
+    const targetBox = tileRepeat === 1 ? 110 : 144;
+    const scale = Math.max(1, Math.min(5, Math.floor(targetBox / (Math.max(width, height) * tileRepeat))));
     const cw = scale;
-    const ch = Math.max(2, Math.round(scale * settings.cellAspectRatio));
-    mc.width = width * cw;
-    mc.height = height * ch;
+    const ch = Math.max(1, Math.round(scale * settings.cellAspectRatio));
+    const singleW = width * cw;
+    const singleH = height * ch;
+    mc.width = singleW * tileRepeat;
+    mc.height = singleH * tileRepeat;
     const ctx = mc.getContext('2d');
     if (!ctx) return;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        ctx.fillStyle = cells[y * width + x] || backgroundColor;
-        ctx.fillRect(x * cw, y * ch, cw, ch);
-      }
-    }
-    if (settings.showSoftLayer) {
-      for (const stroke of softStrokes) {
-        if (stroke.points.length === 0) continue;
-        ctx.save();
-        ctx.globalAlpha = stroke.opacity;
-        ctx.fillStyle = stroke.color;
-        if (stroke.blur > 0) ctx.filter = `blur(${Math.max(1, (stroke.blur * cw) / 14)}px)`;
-        for (const p of stroke.points) {
-          ctx.beginPath();
-          ctx.arc(p.x * cw, p.y * ch, (stroke.size * cw) / 2, 0, Math.PI * 2);
-          ctx.fill();
+
+    for (let ty = 0; ty < tileRepeat; ty++) {
+      for (let tx = 0; tx < tileRepeat; tx++) {
+        const ox = tx * singleW;
+        const oy = ty * singleH;
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            ctx.fillStyle = cells[y * width + x] || backgroundColor;
+            ctx.fillRect(ox + x * cw, oy + y * ch, cw, ch);
+          }
         }
-        ctx.restore();
+        if (settings.showSoftLayer) {
+          for (const stroke of softStrokes) {
+            if (stroke.points.length === 0) continue;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(ox, oy, singleW, singleH);
+            ctx.clip();
+            ctx.globalAlpha = stroke.opacity;
+            ctx.fillStyle = stroke.color;
+            if (stroke.blur > 0) ctx.filter = `blur(${Math.max(1, (stroke.blur * cw) / 14)}px)`;
+            for (const p of stroke.points) {
+              ctx.beginPath();
+              ctx.arc(ox + p.x * cw, oy + p.y * ch, (stroke.size * cw) / 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        }
       }
     }
-  }, [width, height, cells, backgroundColor, settings, softStrokes, showMiniPreview]);
+    if (tileRepeat > 1) {
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, singleW - 1, singleH - 1);
+    }
+  }, [width, height, cells, backgroundColor, settings, softStrokes, showMiniPreview, tileRepeat]);
 
   useEffect(() => {
     renderCanvas();
@@ -762,12 +795,13 @@ export const PixelStudio: React.FC = () => {
       return;
     }
 
-    // Pencil or Eraser
+    // Pencil or Eraser (with 1×1, 2×2, or 3×3 brush size!)
     pushUndoSnapshot();
     setIsDrawing(true);
     lastPixelRef.current = { x: cx, y: cy };
     const colorToApply = activeTool === 'eraser' ? backgroundColor : activeColor;
-    paintCells([{ x: cx, y: cy, color: colorToApply }]);
+    const stamped = expandBrushPoints(cx, cy, pixelBrushSize);
+    paintCells(stamped.map(([x, y]) => ({ x, y, color: colorToApply })));
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -810,8 +844,14 @@ export const PixelStudio: React.FC = () => {
     if (activeTool === 'pencil' || activeTool === 'eraser') {
       const colorToApply = activeTool === 'eraser' ? backgroundColor : activeColor;
       const prev = lastPixelRef.current || { x: cx, y: cy };
-      const pts = bresenhamLine(prev.x, prev.y, cx, cy);
-      paintCells(pts.map(([x, y]) => ({ x, y, color: colorToApply })));
+      const linePts = bresenhamLine(prev.x, prev.y, cx, cy);
+      const expanded: { x: number; y: number; color: string | null }[] = [];
+      for (const [lx, ly] of linePts) {
+        for (const [bx, by] of expandBrushPoints(lx, ly, pixelBrushSize)) {
+          expanded.push({ x: bx, y: by, color: colorToApply });
+        }
+      }
+      paintCells(expanded);
       lastPixelRef.current = { x: cx, y: cy };
     }
   };
@@ -911,6 +951,52 @@ export const PixelStudio: React.FC = () => {
     setPasteMode(true);
   };
 
+  const transformSelectionOrClipboard = (op: 'flipH' | 'flipV' | 'rotate90') => {
+    const applyOp = (reg: { w: number; h: number; cells: (string | null)[] }) => {
+      if (op === 'flipH') return flipRegionHorizontal(reg);
+      if (op === 'flipV') return flipRegionVertical(reg);
+      return rotateRegion90CW(reg);
+    };
+
+    if (pasteMode && clipboardRegion) {
+      setClipboardRegion(applyOp(clipboardRegion));
+      return;
+    }
+
+    const sel = getNormalizedSelection();
+    if (!sel) return;
+    const regionCells: (string | null)[] = [];
+    for (let y = sel.minY; y <= sel.maxY; y++) {
+      for (let x = sel.minX; x <= sel.maxX; x++) {
+        regionCells.push(cells[y * width + x] || backgroundColor);
+      }
+    }
+    const nextReg = applyOp({ w: sel.rw, h: sel.rh, cells: regionCells });
+    pushUndoSnapshot();
+    const updates: { x: number; y: number; color: string | null }[] = [];
+    for (let y = sel.minY; y <= sel.maxY; y++) {
+      for (let x = sel.minX; x <= sel.maxX; x++) {
+        updates.push({ x, y, color: backgroundColor });
+      }
+    }
+    for (let ry = 0; ry < nextReg.h; ry++) {
+      for (let rx = 0; rx < nextReg.w; rx++) {
+        updates.push({
+          x: sel.minX + rx,
+          y: sel.minY + ry,
+          color: nextReg.cells[ry * nextReg.w + rx],
+        });
+      }
+    }
+    paintCells(updates);
+    setSelectionBox({
+      x0: sel.minX,
+      y0: sel.minY,
+      x1: Math.min(width - 1, sel.minX + nextReg.w - 1),
+      y1: Math.min(height - 1, sel.minY + nextReg.h - 1),
+    });
+  };
+
   const tools: { id: PixelTool; ar: string; en: string; icon: React.ReactNode; highlight?: boolean }[] = [
     { id: 'pencil', ar: 'قلم بكسل', en: 'Pixel Pen', icon: <Pencil className="w-4 h-4" /> },
     { id: 'pan', ar: 'تصفح وتقريب', en: 'Pan & Zoom', icon: <Hand className="w-4 h-4" /> },
@@ -998,6 +1084,41 @@ export const PixelStudio: React.FC = () => {
               );
             })}
           </div>
+
+          {/* Pixel Brush Size (1x1, 2x2, 3x3) + Product Mockup Preview CTA */}
+          <div className="mt-2.5 flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-semibold text-[#52637A]">
+              {isAr ? 'حجم القلم:' : 'Pen Size:'}
+            </span>
+            <div className="flex gap-1" dir="ltr">
+              {([1, 2, 3] as const).map((sz) => (
+                <button
+                  key={sz}
+                  data-testid={`brush-size-${sz}`}
+                  onClick={() => setPixelBrushSize(sz)}
+                  className={`px-2 py-0.5 rounded border text-[10px] font-mono-num font-bold cursor-pointer ${
+                    pixelBrushSize === sz
+                      ? 'bg-[#1E293B] text-white border-[#1E293B]'
+                      : 'bg-white text-[#334155] border-[#CBD5E1] hover:bg-[#F8FAFC]'
+                  }`}
+                >
+                  {sz}×{sz}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            data-testid="open-mockup-modal-btn"
+            onClick={() => {
+              setMockupModalOpen(true);
+              if (mobileToolsDrawerOpen) setMobileToolsDrawerOpen(false);
+            }}
+            className="mt-2 w-full py-1.5 px-2 rounded-lg bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+          >
+            <Shirt className="w-3.5 h-3.5" />
+            <span>{isAr ? 'معاينة على منتج حقيقي' : 'Preview on Product'}</span>
+          </button>
         </div>
 
         {/* Soft Brush Layer Controls (Blush / Glow over Grid!) */}
@@ -1467,7 +1588,31 @@ export const PixelStudio: React.FC = () => {
                   className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0F766E] hover:bg-[#115E59] font-semibold cursor-pointer"
                 >
                   <Scissors className="w-3 h-3" />
-                  <span>{isAr ? 'قص ونقل' : 'Cut'}</span>
+                  <span>{isAr ? 'قص' : 'Cut'}</span>
+                </button>
+                <button
+                  data-testid="flip-selection-h-btn"
+                  onClick={() => transformSelectionOrClipboard('flipH')}
+                  className="p-1 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
+                  title={isAr ? 'عكس التحديد أفقياً' : 'Flip Selection Horizontal'}
+                >
+                  <FlipHorizontal2 className="w-3 h-3" />
+                </button>
+                <button
+                  data-testid="flip-selection-v-btn"
+                  onClick={() => transformSelectionOrClipboard('flipV')}
+                  className="p-1 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
+                  title={isAr ? 'عكس التحديد عمودياً' : 'Flip Selection Vertical'}
+                >
+                  <FlipVertical2 className="w-3 h-3" />
+                </button>
+                <button
+                  data-testid="rotate-selection-90-btn"
+                  onClick={() => transformSelectionOrClipboard('rotate90')}
+                  className="p-1 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
+                  title={isAr ? 'تدوير التحديد 90°' : 'Rotate Selection 90°'}
+                >
+                  <RotateCw className="w-3 h-3" />
                 </button>
                 <button
                   data-testid="clear-selection-btn"
@@ -1481,10 +1626,26 @@ export const PixelStudio: React.FC = () => {
               </>
             )}
             {pasteMode && clipboardRegion && (
-              <span className="flex items-center gap-1 text-[#5EEAD4] font-semibold">
-                <ClipboardPaste className="w-3.5 h-3.5" />
-                <span>{isAr ? 'انقر بالمكان المطلوب للصق!' : 'Click target cell to paste!'}</span>
-              </span>
+              <>
+                <span className="flex items-center gap-1 text-[#5EEAD4] font-semibold">
+                  <ClipboardPaste className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'انقر للصق' : 'Click to paste'}</span>
+                </span>
+                <button
+                  onClick={() => transformSelectionOrClipboard('flipH')}
+                  className="p-1 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
+                  title={isAr ? 'عكس قبل اللصق' : 'Flip before paste'}
+                >
+                  <FlipHorizontal2 className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => transformSelectionOrClipboard('rotate90')}
+                  className="p-1 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
+                  title={isAr ? 'تدوير 90° قبل اللصق' : 'Rotate 90° before paste'}
+                >
+                  <RotateCw className="w-3 h-3" />
+                </button>
+              </>
             )}
             <button
               onClick={() => {
@@ -1602,14 +1763,30 @@ export const PixelStudio: React.FC = () => {
           </div>
         </div>
 
-        {/* Live 1:1 Mini-Preview Floating Card (Actual Look without Grid Lines!) */}
+        {/* Live 1:1 & Seamless Tile Repeat (2×2 / 3×3) Mini-Preview Floating Card */}
         {showMiniPreview && (
-          <div className="hidden sm:flex flex-col items-center gap-1 absolute bottom-12 end-3 bg-white/95 p-2 rounded-lg border border-[#CBD5E1] shadow-md z-10">
+          <div className="hidden sm:flex flex-col items-center gap-1.5 absolute bottom-12 end-3 bg-white/95 p-2 rounded-lg border border-[#CBD5E1] shadow-md z-10">
             <div className="w-full flex items-center justify-between gap-2 text-[9px] font-semibold text-[#52637A]">
-              <span>{isAr ? 'معاينة فعلية 1:1' : 'Live 1:1 View'}</span>
-              <button onClick={() => setShowMiniPreview(false)} className="hover:text-[#1E293B] cursor-pointer">
-                <X className="w-3 h-3" />
-              </button>
+              <span>{isAr ? (tileRepeat === 1 ? 'معاينة 1:1' : `تكرار ${tileRepeat}×${tileRepeat}`) : tileRepeat === 1 ? 'Live 1:1' : `Tile ${tileRepeat}×${tileRepeat}`}</span>
+              <div className="flex items-center gap-0.5" dir="ltr">
+                {([1, 2, 3] as const).map((r) => (
+                  <button
+                    key={r}
+                    data-testid={`tile-repeat-${r}`}
+                    onClick={() => setTileRepeat(r)}
+                    className={`px-1 py-0.2 rounded text-[8px] font-mono-num cursor-pointer ${
+                      tileRepeat === r
+                        ? 'bg-[#2563EB] text-white font-bold'
+                        : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+                    }`}
+                  >
+                    {r}×
+                  </button>
+                ))}
+                <button onClick={() => setShowMiniPreview(false)} className="hover:text-[#1E293B] ms-1 cursor-pointer">
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
             </div>
             <canvas ref={miniCanvasRef} className="border border-[#E2E8F0] rounded-xs" />
           </div>

@@ -69,6 +69,7 @@ interface HistorySnapshot {
 export interface ProjectSummaryItem {
   projectKey: string;
   title: string;
+  collection?: string;
   updatedAt: number;
   width: number;
   height: number;
@@ -92,6 +93,7 @@ interface StudioStore {
   mode: StudioMode;
   projectKey: string;
   projectTitle: string;
+  projectCollection: string;
   savedProjects: ProjectSummaryItem[];
   trashedProjects: ProjectSummaryItem[];
   myYarnStash: StashYarnRecord[];
@@ -108,11 +110,14 @@ interface StudioStore {
   dbModalOpen: boolean;
   complianceModalOpen: boolean;
   helpModalOpen: boolean;
+  mockupModalOpen: boolean;
+  shareModalOpen: boolean;
 
   // Color & Tools
   activeColor: string;
   userPalette: UniversalColor[];
   activeTool: PixelTool;
+  pixelBrushSize: 1 | 2 | 3;
   softBrushSize: number;
   softBrushOpacity: number;
   softBrushBlur: number;
@@ -139,6 +144,7 @@ interface StudioStore {
   setLang: (lang: Language) => void;
   setMode: (mode: StudioMode) => void;
   setProjectTitle: (title: string) => void;
+  setProjectCollection: (collection: string) => void;
   setMobileColorDrawerOpen: (open: boolean) => void;
   setMobileToolsDrawerOpen: (open: boolean) => void;
   toggleDesktopTools: () => void;
@@ -149,6 +155,10 @@ interface StudioStore {
   setDbModalOpen: (open: boolean) => void;
   setComplianceModalOpen: (open: boolean) => void;
   setHelpModalOpen: (open: boolean) => void;
+  setMockupModalOpen: (open: boolean) => void;
+  setShareModalOpen: (open: boolean) => void;
+  setPixelBrushSize: (size: 1 | 2 | 3) => void;
+  importSharedPattern: (title: string, width: number, height: number, cells: (string | null)[], backgroundColor: string) => Promise<void>;
   addToMyYarnStash: (yarn: { hex: string; name: string; nameAr?: string; brand: string; code: string }) => Promise<void>;
   removeFromMyYarnStash: (hex: string) => Promise<void>;
   applyMyYarnStashToGranny: () => void;
@@ -252,6 +262,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   mode: 'pixel',
   projectKey: 'default_project',
   projectTitle: 'E∞M — مشروعي',
+  projectCollection: '',
   savedProjects: [],
   trashedProjects: [],
   myYarnStash: [],
@@ -268,10 +279,13 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   dbModalOpen: false,
   complianceModalOpen: false,
   helpModalOpen: false,
+  mockupModalOpen: false,
+  shareModalOpen: false,
 
   activeColor: '#2C2C2E',
   userPalette: createInitialUserPalette(),
   activeTool: 'pencil',
+  pixelBrushSize: 1,
   softBrushSize: 2.2,
   softBrushOpacity: 0.62,
   softBrushBlur: 4,
@@ -301,6 +315,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
     set({ mode });
   },
   setProjectTitle: (projectTitle) => set({ projectTitle }),
+  setProjectCollection: (projectCollection) => set({ projectCollection }),
   setMobileColorDrawerOpen: (mobileColorDrawerOpen) =>
     set({ mobileColorDrawerOpen, ...(mobileColorDrawerOpen ? { mobileToolsDrawerOpen: false } : {}) }),
   setMobileToolsDrawerOpen: (mobileToolsDrawerOpen) =>
@@ -319,6 +334,66 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   setDbModalOpen: (dbModalOpen) => set({ dbModalOpen }),
   setComplianceModalOpen: (complianceModalOpen) => set({ complianceModalOpen }),
   setHelpModalOpen: (helpModalOpen) => set({ helpModalOpen }),
+  setMockupModalOpen: (mockupModalOpen) => set({ mockupModalOpen }),
+  setShareModalOpen: (shareModalOpen) => set({ shareModalOpen }),
+  setPixelBrushSize: (pixelBrushSize) => set({ pixelBrushSize }),
+  importSharedPattern: async (title, width, height, cells, backgroundColor) => {
+    const key = `shared_${Date.now().toString(36)}`;
+    const usedHexes = Array.from(new Set(cells.filter((c): c is string => Boolean(c))));
+    const base = get();
+    const existing = new Set(base.userPalette.map((c) => c.hex.toUpperCase()));
+    const additions: UniversalColor[] = [];
+    usedHexes.forEach((h) => {
+      const safe = normalizeHex(h);
+      if (!existing.has(safe)) {
+        existing.add(safe);
+        additions.push({
+          id: `shr_${safe.slice(1)}_${Math.random().toString(36).slice(2, 5)}`,
+          hex: safe,
+          name: safe,
+          nameAr: safe,
+          brand: 'Custom',
+          code: safe.slice(1),
+          symbol: pickSymbolForIndex(base.userPalette.length + additions.length),
+        });
+      }
+    });
+    const nextGrid: PixelGridState = {
+      width,
+      height,
+      cells,
+      backgroundColor: normalizeHex(backgroundColor || '#FFFFFF'),
+      softStrokes: [],
+      settings: {
+        showGrid: true,
+        gridColor: '#111111',
+        gridThickness: 1,
+        majorEvery: 0,
+        showNumbers: true,
+        bottomUpNumbers: true,
+        leftHanded: false,
+        showSymbols: false,
+        cellAspectRatio: 1.0,
+        showSoftLayer: true,
+        mirrorX: false,
+        mirrorY: false,
+      },
+    };
+    set({
+      projectKey: key,
+      projectTitle: title || (base.lang === 'ar' ? 'باترون مشترك — E∞M' : 'Shared Pattern — E∞M'),
+      projectCollection: 'shared',
+      mode: 'pixel',
+      pixelGrid: nextGrid,
+      userPalette: [...base.userPalette, ...additions],
+      undoStack: [],
+      redoStack: [],
+      trackerCurrentRow: 1,
+      trackerStitchCount: 0,
+      trackerCompletedRows: [],
+    });
+    await get().saveCurrentProject();
+  },
 
   addToMyYarnStash: async (yarn) => {
     await addYarnToStashInDb(yarn);
@@ -390,6 +465,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         set({
           projectKey: target.projectKey,
           projectTitle: target.title,
+          projectCollection: target.collection || '',
           userPalette: target.userPalette || createInitialUserPalette(),
           pixelGrid: target.pixelGrid || createKuromiGridPreset(),
           granny: target.granny || createClassicGrannyPreset(),
@@ -430,6 +506,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
     const mapSummary = (p: (typeof list)[number]): ProjectSummaryItem => ({
       projectKey: p.projectKey,
       title: p.title,
+      collection: p.collection || '',
       updatedAt: p.updatedAt,
       width: p.pixelGrid?.width ?? 30,
       height: p.pixelGrid?.height ?? 25,
@@ -448,6 +525,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
     writeSyncCrashRecoverySnapshot({
       projectKey: s.projectKey,
       title: s.projectTitle,
+      collection: s.projectCollection || '',
       updatedAt: Date.now(),
       userPalette: s.userPalette,
       pixelGrid: s.pixelGrid,
@@ -468,6 +546,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
     await saveProjectToDb({
       projectKey: s.projectKey,
       title: s.projectTitle,
+      collection: s.projectCollection || '',
       updatedAt: Date.now(),
       userPalette: s.userPalette,
       pixelGrid: s.pixelGrid,
@@ -487,6 +566,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
     const mapSummary = (p: (typeof list)[number]): ProjectSummaryItem => ({
       projectKey: p.projectKey,
       title: p.title,
+      collection: p.collection || '',
       updatedAt: p.updatedAt,
       width: p.pixelGrid?.width ?? 30,
       height: p.pixelGrid?.height ?? 25,
@@ -506,6 +586,7 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
     set({
       projectKey: found.projectKey,
       projectTitle: found.title,
+      projectCollection: found.collection || '',
       userPalette: found.userPalette,
       pixelGrid: found.pixelGrid,
       granny: found.granny,

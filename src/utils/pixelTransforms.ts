@@ -126,3 +126,59 @@ export function stampTextToGridCells(
   }
   return next;
 }
+
+export interface PixelRegion {
+  w: number;
+  h: number;
+  cells: (string | null)[];
+}
+
+export function flipRegionHorizontal(region: PixelRegion): PixelRegion {
+  const out = new Array<string | null>(region.cells.length);
+  for (let y = 0; y < region.h; y++) {
+    for (let x = 0; x < region.w; x++) {
+      out[y * region.w + (region.w - 1 - x)] = region.cells[y * region.w + x];
+    }
+  }
+  return { w: region.w, h: region.h, cells: out };
+}
+
+export function flipRegionVertical(region: PixelRegion): PixelRegion {
+  const out = new Array<string | null>(region.cells.length);
+  for (let y = 0; y < region.h; y++) {
+    for (let x = 0; x < region.w; x++) {
+      out[(region.h - 1 - y) * region.w + x] = region.cells[y * region.w + x];
+    }
+  }
+  return { w: region.w, h: region.h, cells: out };
+}
+
+export function rotateRegion90CW(region: PixelRegion): PixelRegion {
+  const newW = region.h;
+  const newH = region.w;
+  const out = new Array<string | null>(newW * newH);
+  for (let y = 0; y < region.h; y++) {
+    for (let x = 0; x < region.w; x++) {
+      const nx = region.h - 1 - y;
+      const ny = x;
+      out[ny * newW + nx] = region.cells[y * region.w + x];
+    }
+  }
+  return { w: newW, h: newH, cells: out };
+}
+
+/**
+ * Expands a single (cx, cy) coordinate into a 1x1, 2x2, or 3x3 pixel brush footprint.
+ */
+export function expandBrushPoints(cx: number, cy: number, brushSize: 1 | 2 | 3): [number, number][] {
+  if (brushSize === 1) return [[cx, cy]];
+  const pts: [number, number][] = [];
+  const start = brushSize === 3 ? -1 : 0;
+  const end = brushSize === 3 ? 1 : 1;
+  for (let dy = start; dy <= end; dy++) {
+    for (let dx = start; dx <= end; dx++) {
+      pts.push([cx + dx, cy + dy]);
+    }
+  }
+  return pts;
+}

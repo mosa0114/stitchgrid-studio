@@ -18,6 +18,7 @@ export interface SavedStudioProject {
   id?: number;
   projectKey: string;
   title: string;
+  collection?: string; // User collection/tag (bags, blankets, characters, wearables, embroidery, etc.)
   createdAt: number;
   updatedAt: number;
   deletedAt?: number | null; // Soft-delete timestamp (Recycle Bin safety!)
@@ -68,6 +69,11 @@ class StitchGridDatabase extends Dexie {
     });
     this.version(3).stores({
       projects: '++id, &projectKey, title, createdAt, updatedAt, deletedAt',
+      yarnStash: '++id, &hex, brand, code, addedAt',
+      meta: '&key',
+    });
+    this.version(4).stores({
+      projects: '++id, &projectKey, title, collection, createdAt, updatedAt, deletedAt',
       yarnStash: '++id, &hex, brand, code, addedAt',
       meta: '&key',
     });

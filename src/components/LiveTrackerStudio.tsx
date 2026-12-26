@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronUp,
   ChevronDown,
@@ -16,6 +16,7 @@ import {
   Timer,
   Play,
   Pause,
+  Sun,
 } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
 import {
@@ -57,7 +58,46 @@ export const LiveTrackerStudio: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [timerSec, setTimerSec] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
+  const [keepAwake, setKeepAwake] = useState(false);
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const [mobileView, setMobileView] = useState<'live' | 'rows'>('live');
+
+  // Screen Wake Lock API: keeps phone screen awake while crocheting hands-free!
+  useEffect(() => {
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+    };
+    const acquire = async () => {
+      if (!keepAwake || !nav.wakeLock) return;
+      try {
+        wakeLockRef.current = await nav.wakeLock.request('screen');
+      } catch {
+        // Unsupported or blocked by battery saver — ignore safely
+      }
+    };
+    const release = async () => {
+      if (wakeLockRef.current) {
+        try {
+          await wakeLockRef.current.release();
+        } catch {
+          // ignore
+        }
+        wakeLockRef.current = null;
+      }
+    };
+
+    if (keepAwake) acquire();
+    else release();
+
+    const onVis = () => {
+      if (document.visibilityState === 'visible' && keepAwake) acquire();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      release();
+    };
+  }, [keepAwake]);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -93,6 +133,34 @@ export const LiveTrackerStudio: React.FC = () => {
       : trackerSource === 'c2c'
         ? c2cRows[safeCurrentRow - 1]
         : null;
+
+  // Compute total, completed, and remaining stitch stats + current row per-color totals
+  const stitchStats = useMemo(() => {
+    const rows = trackerSource === 'tapestry' ? tapestryRows : trackerSource === 'c2c' ? c2cRows : [];
+    const total = rows.reduce(
+      (sum, row) => sum + row.runs.reduce((rs, run) => rs + run.count, 0),
+      0
+    );
+    const doneSet = new Set(trackerCompletedRows);
+    const done = rows.reduce(
+      (sum, row) =>
+        doneSet.has(row.rowNumber)
+          ? sum + row.runs.reduce((rs, run) => rs + run.count, 0)
+          : sum,
+      0
+    );
+    const currentRowTotals: { hex: string; label: string; count: number }[] = [];
+    if (currentInstruction) {
+      const map = new Map<string, { hex: string; label: string; count: number }>();
+      for (const r of currentInstruction.runs) {
+        const prev = map.get(r.hex);
+        if (prev) prev.count += r.count;
+        else map.set(r.hex, { hex: r.hex, label: r.label, count: r.count });
+      }
+      currentRowTotals.push(...map.values());
+    }
+    return { total, done, remaining: Math.max(0, total - done), currentRowTotals };
+  }, [trackerSource, tapestryRows, c2cRows, trackerCompletedRows, currentInstruction]);
 
   const speakCurrentRow = useCallback(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -506,6 +574,25 @@ export const LiveTrackerStudio: React.FC = () => {
               />
               <span>{isAr ? 'تلقائي' : 'Auto'}</span>
             </label>
+
+            {/* Keep Screen Awake (Screen Wake Lock API — essential for hands-free phone crafting!) */}
+            <button
+              data-testid="wake-lock-toggle-btn"
+              onClick={() => setKeepAwake((v) => !v)}
+              className={`px-2 py-1.5 rounded-md border text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                keepAwake
+                  ? 'bg-[#FEF3C7] border-[#F59E0B] text-[#B45309]'
+                  : 'bg-white border-[#CBD5E1] text-[#475569] hover:bg-[#F8FAFC]'
+              }`}
+              title={
+                isAr
+                  ? 'منع انطفاء شاشة الهاتف تلقائياً أثناء الحياكة'
+                  : 'Keep phone screen awake while crocheting'
+              }
+            >
+              <Sun className="w-3.5 h-3.5" />
+              <span>{isAr ? (keepAwake ? 'الشاشة مضيئة ✓' : 'إبقاء الشاشة مضيئة') : keepAwake ? 'Awake ✓' : 'Keep Awake'}</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -603,11 +690,26 @@ export const LiveTrackerStudio: React.FC = () => {
           )}
 
           {currentInstruction && (
-            <div className="bg-white px-4 py-3 rounded-xl border border-[#0F766E]/40 shadow-xs max-w-2xl w-full">
-              <div className="text-[11px] font-semibold text-[#0F766E] mb-2">
-                {isAr
-                  ? `تعليمات السطر ${currentInstruction.rowNumber} (${currentInstruction.direction === 'RTL' ? 'من اليمين لليسار' : 'من اليسار لليمين'}):`
-                  : `Row ${currentInstruction.rowNumber} Instructions (${currentInstruction.direction}):`}
+            <div className="bg-white px-4 py-3 rounded-xl border border-[#0F766E]/40 shadow-xs max-w-2xl w-full space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-semibold text-[#0F766E]">
+                  {isAr
+                    ? `تعليمات السطر ${currentInstruction.rowNumber} (${currentInstruction.direction === 'RTL' ? 'من اليمين لليسار' : 'من اليسار لليمين'}):`
+                    : `Row ${currentInstruction.rowNumber} Instructions (${currentInstruction.direction}):`}
+                </div>
+                {stitchStats.total > 0 && (
+                  <div
+                    data-testid="tracker-stitch-stats"
+                    className="flex items-center gap-2 text-[10px] font-mono-num text-[#475569]"
+                  >
+                    <span className="px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#0F766E] font-semibold">
+                      {isAr ? `منجز: ${stitchStats.done}` : `Done: ${stitchStats.done}`}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#334155] font-semibold">
+                      {isAr ? `متبقي: ${stitchStats.remaining}` : `Left: ${stitchStats.remaining}`}
+                    </span>
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {currentInstruction.runs.map((run, i) => (
@@ -621,6 +723,27 @@ export const LiveTrackerStudio: React.FC = () => {
                   </div>
                 ))}
               </div>
+              {stitchStats.currentRowTotals.length > 0 && (
+                <div className="pt-2 border-t border-[#E2E8F0] flex flex-wrap items-center gap-1.5 text-[10px] text-[#52637A]">
+                  <span className="font-semibold">
+                    {isAr ? 'مجموع ألوان هذا السطر:' : 'Row color totals:'}
+                  </span>
+                  {stitchStats.currentRowTotals.map((ct) => (
+                    <span
+                      key={ct.hex}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] font-mono-num"
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-xs border border-black/20"
+                        style={{ backgroundColor: ct.hex }}
+                      />
+                      <span>
+                        {ct.count} {ct.label}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           </div>

@@ -504,14 +504,24 @@ export async function downloadPixelPDF(
     pdf.addImage(sheet.dataUrl, 'PNG', 12, 12, sheet.width * sRatio, sheet.height * sRatio);
   }
 
-  // Final Page(s): Written Tapestry RLE Instructions
+  // Final Page(s): Written Tapestry RLE Instructions + Per-Row Stitch Color Totals
   const written = generateTapestryInstructions(grid, palette, lang);
-  const rleRows = written.map((r) => ({
-    primary: `${lang === 'ar' ? 'سطر' : 'Row'} ${r.rowNumber} [${r.side}]: ${r.runs
-      .map((x) => `${x.count} ${x.label}`)
-      .join('، ')}`,
-    secondary: r.direction === 'RTL' ? '←' : '→',
-  }));
+  const rleRows = written.map((r) => {
+    const colorTotals = new Map<string, number>();
+    for (const run of r.runs) {
+      colorTotals.set(run.label, (colorTotals.get(run.label) || 0) + run.count);
+    }
+    const summaryStr = Array.from(colorTotals.entries())
+      .slice(0, 3)
+      .map(([lbl, cnt]) => `${cnt} ${lbl.slice(0, 10)}`)
+      .join(' · ');
+    return {
+      primary: `${lang === 'ar' ? 'سطر' : 'Row'} ${r.rowNumber} [${r.side}]: ${r.runs
+        .map((x) => `${x.count} ${x.label}`)
+        .join('، ')}`,
+      secondary: `${summaryStr} ${r.direction === 'RTL' ? '←' : '→'}`,
+    };
+  });
   const rlePageSize = 16;
   for (let i = 0; i < Math.min(rleRows.length, 64); i += rlePageSize) {
     const slice = rleRows.slice(i, i + rlePageSize);

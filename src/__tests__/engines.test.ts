@@ -28,6 +28,13 @@ import {
   createKuromiGridPreset,
 } from '../data/presets';
 import { useStudioStore } from '../store/useStudioStore';
+import {
+  expandBrushPoints,
+  flipRegionHorizontal,
+  flipRegionVertical,
+  rotateRegion90CW,
+} from '../utils/pixelTransforms';
+import { decodeSharePayload, encodeSharePayload } from '../utils/shareEngine';
 
 describe('Craft Color Databases (GitHub makebead/craft-color-codes + Yarn Brands)', () => {
   it('loads over 2,000 official craft, yarn, embroidery, and bead colors across 11 brands', () => {
@@ -271,5 +278,37 @@ describe('Zustand Studio Store End-to-End State Transitions', () => {
     const classic = estimateGrannyYarnUsage({ ...createClassicGrannyPreset(), motifStyle: 'classic' });
     const hex = estimateGrannyYarnUsage({ ...createClassicGrannyPreset(), motifStyle: 'hexagon' });
     expect(hex.totalMeters).toBeGreaterThan(classic.totalMeters);
+  });
+
+  it('supports 1x1/2x2/3x3 brush expansion, selection region flip/rotate, and compact QR share link round-trip', () => {
+    expect(expandBrushPoints(5, 5, 1)).toHaveLength(1);
+    expect(expandBrushPoints(5, 5, 2)).toHaveLength(4);
+    expect(expandBrushPoints(5, 5, 3)).toHaveLength(9);
+
+    const reg = { w: 2, h: 3, cells: ['#111111', '#222222', '#333333', '#444444', '#555555', '#666666'] };
+    const fh = flipRegionHorizontal(reg);
+    expect(fh.cells[0]).toBe('#222222');
+    expect(fh.cells[1]).toBe('#111111');
+    const fv = flipRegionVertical(reg);
+    expect(fv.cells[0]).toBe('#555555');
+    const rot = rotateRegion90CW(reg);
+    expect(rot.w).toBe(3);
+    expect(rot.h).toBe(2);
+    expect(rot.cells[0]).toBe('#555555');
+
+    // Compact RLE + Base64URL zero-server share payload round-trip
+    const kuromi = createKuromiGridPreset();
+    const encoded = encodeSharePayload('كورومي E∞M', kuromi);
+    expect(encoded.length).toBeLessThan(650);
+    const decoded = decodeSharePayload(encoded);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.title).toBe('كورومي E∞M');
+    expect(decoded?.width).toBe(kuromi.width);
+    expect(decoded?.height).toBe(kuromi.height);
+    expect(decoded?.cells).toEqual(kuromi.cells);
+
+    // Rejects tampered / malicious payloads safely
+    expect(decodeSharePayload('not-valid-base64!!!')).toBeNull();
+    expect(decodeSharePayload('')).toBeNull();
   });
 });
