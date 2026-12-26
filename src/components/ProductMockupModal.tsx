@@ -653,17 +653,25 @@ export const ProductMockupModal: React.FC = () => {
                   ))}
               </div>
             </div>
-
-            {/* Export High-Res Mockup PNG */}
-            <button
-              data-testid="export-mockup-png-btn"
-              onClick={handleExportPNG}
-              className="w-full py-2.5 px-3 rounded-xl bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              <span>{isAr ? 'حفظ صورة المعاينة PNG (1080×1080)' : 'Download Mockup PNG (1080×1080)'}</span>
-            </button>
           </div>
+        </div>
+
+        {/* Sticky Footer Bar so Export PNG button is ALWAYS 1-tap visible on phones! */}
+        <div className="px-4 py-2.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-end gap-2 shrink-0">
+          <button
+            onClick={() => setMockupModalOpen(false)}
+            className="px-3.5 py-2 rounded-xl border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#334155] cursor-pointer"
+          >
+            {isAr ? 'إغلاق' : 'Close'}
+          </button>
+          <button
+            data-testid="export-mockup-png-btn"
+            onClick={handleExportPNG}
+            className="flex-1 sm:flex-none py-2 px-4 rounded-xl bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>{isAr ? 'حفظ صورة المعاينة PNG (1080×1080)' : 'Download Mockup PNG (1080×1080)'}</span>
+          </button>
         </div>
       </div>
     </div>

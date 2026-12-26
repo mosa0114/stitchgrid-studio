@@ -92,7 +92,7 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'stitchgrid-project.stitchgrid.json';
+    a.download = 'eim-project.json';
     a.click();
     URL.revokeObjectURL(url);
     setExportOpen(false);
@@ -287,7 +287,7 @@ export const TopBar: React.FC<TopBarProps> = ({ grannySvgRef, symbolsSvgRef }) =
                 </button>
                 <button
                   onClick={() => {
-                    downloadPixelPNG(pixelGrid, userPalette, 'stitchgrid-artwork-clean.png', true);
+                    downloadPixelPNG(pixelGrid, userPalette, 'eim-artwork-clean.png', true);
                     setExportOpen(false);
                   }}
                   className="w-full px-3 py-2 text-xs text-start flex items-center gap-2 hover:bg-[#F3F6FA] cursor-pointer"

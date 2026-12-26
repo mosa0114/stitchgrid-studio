@@ -73,7 +73,7 @@ export const DatabaseProjectsModal: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `stitchgrid-full-database-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `eim-full-database-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setStatusMsg(isAr ? 'تم تنزيل نسخة احتياطية كاملة لقاعدة البيانات.' : 'Full database backup downloaded.');

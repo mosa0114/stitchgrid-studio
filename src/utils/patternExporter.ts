@@ -341,7 +341,7 @@ export function exportPixelGridToCanvas(
 export function downloadPixelPNG(
   grid: PixelGridState,
   palette: UniversalColor[],
-  filename = 'stitchgrid-pattern.png',
+  filename = 'eim-pattern.png',
   forceNoGrid = false
 ) {
   const canvas = exportPixelGridToCanvas(grid, palette, 32, { forceNoGrid });
@@ -437,7 +437,7 @@ export function downloadSocialPatternCardPNG(
   );
 
   const link = document.createElement('a');
-  link.download = 'stitchgrid-social-card.png';
+  link.download = 'eim-social-card.png';
   link.href = card.toDataURL('image/png');
   link.click();
 }
@@ -536,7 +536,7 @@ export async function downloadPixelPDF(
     pdf.addImage(sheet.dataUrl, 'PNG', 12, 12, sheet.width * sRatio, sheet.height * sRatio);
   }
 
-  pdf.save('stitchgrid-pattern.pdf');
+  pdf.save('eim-pattern.pdf');
 }
 
 export function downloadGrannyPNG(svgElement: SVGSVGElement | null, filename = 'granny-blanket.png') {
@@ -629,7 +629,7 @@ export async function downloadGrannyPDF(
   img.src = url;
 }
 
-export function downloadSVGElement(svgElement: SVGSVGElement | null, filename = 'stitchgrid-design.svg') {
+export function downloadSVGElement(svgElement: SVGSVGElement | null, filename = 'eim-design.svg') {
   if (!svgElement) return;
   const xml = new XMLSerializer().serializeToString(svgElement);
   const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });

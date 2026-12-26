@@ -250,7 +250,7 @@ export const LiveTrackerStudio: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `stitchgrid-${trackerSource}-pattern.txt`;
+    a.download = `eim-${trackerSource}-pattern.txt`;
     a.click();
     URL.revokeObjectURL(url);
   };
